@@ -16,19 +16,19 @@ function notify(text = "") {
 }
 
 function validateCatalog(data) {
-  if (!Array.isArray(data)) throw new Error("El catálogo debe ser una lista.");
+  if (!Array.isArray(data)) throw new Error("The catalog must be an array.");
   const ids = new Set();
   return data.map((entry) => {
     if (!entry || typeof entry.name !== "string" || !entry.name.trim() ||
         typeof entry.description !== "string" || !entry.description.trim() ||
         typeof entry.id !== "string" || !/^[a-p]{32}$/.test(entry.id) ||
         typeof entry.downloadUrl !== "string") {
-      throw new Error("El catálogo contiene una entrada inválida.");
+      throw new Error("The catalog contains an invalid entry.");
     }
     const url = new URL(entry.downloadUrl);
     if (url.protocol !== "https:" || url.hostname !== "github.com" ||
         url.username || url.password || ids.has(entry.id)) {
-      throw new Error("El catálogo contiene un enlace o identificador inválido.");
+      throw new Error("The catalog contains an invalid URL or identifier.");
     }
     ids.add(entry.id);
     return entry;
@@ -180,7 +180,7 @@ async function load() {
   notify();
   try {
     const response = await fetch(chrome.runtime.getURL("catalog.json"));
-    if (!response.ok) throw new Error("No se pudo cargar el catálogo.");
+    if (!response.ok) throw new Error("Could not load the catalog.");
     entries = validateCatalog(await response.json());
   } catch {
     entries = [];

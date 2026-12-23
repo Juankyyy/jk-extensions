@@ -4,6 +4,10 @@
 
 Crear extensiones ligeras que resuelvan tareas concretas de la navegación diaria. La primera plataforma es Chrome con Manifest V3. Firefox queda como objetivo posterior: cuando se incorpore, se reutilizará el código común y se separarán las diferencias de manifiesto o de API donde sea necesario.
 
+## Idioma
+
+`AGENTS.md` y `spec.md` se redactan en español. El resto de la documentación, el código, los mensajes internos y el contenido relacionado con Git se escriben en inglés. Por ahora, la interfaz visible del launcher y de las extensiones permanece en español.
+
 ## Extensiones y ajustes
 
 - Cada extensión vive en `extensions/<nombre>/`, tiene su propio `manifest.json`, versión y paquete, y se instala y funciona de forma independiente.
@@ -51,11 +55,11 @@ En las primeras versiones, la instalación es manual: descarga y descomprime el 
 
 ### Notas y descargas de la release
 
-Las notas se inspiran en la [release v0.5.0 de Auto Queue](https://github.com/Juankyyy/auto-queue/releases/tag/v0.5.0): comienzan con un resumen breve y usan encabezados con emojis y listas claras que expliquen los cambios para el usuario. Incluye solo las secciones que aporten información en esa versión, como **✨ Novedades**, **🛠️ Correcciones**, **🪶 Ligereza** y **🚀 Instalación**. Las cifras de tamaño o rendimiento deben estar medidas.
+Las notas se escriben en inglés y se inspiran en la [release v0.5.0 de Auto Queue](https://github.com/Juankyyy/auto-queue/releases/tag/v0.5.0): comienzan con un resumen breve y usan encabezados con emojis y listas claras que expliquen los cambios para el usuario. Incluye solo las secciones que aporten información en esa versión, como **✨ What's New**, **🛠️ Fixes**, **🪶 Lightweight** y **🚀 Installation**. Las cifras de tamaño o rendimiento deben estar medidas.
 
-La sección **📦 Descargas** facilita la descarga independiente de cada extensión disponible:
+La sección **📦 Downloads** facilita la descarga independiente de cada extensión disponible:
 
-- Muestra una tabla por navegador, con columnas **Archivo**, **Tamaño** y **Qué es**. Usa el tamaño real y enlaza cada nombre de archivo directamente al ZIP correspondiente.
+- Muestra una tabla por navegador, con columnas **File**, **Size** y **Description**. Usa el tamaño real y enlaza cada nombre de archivo directamente al ZIP correspondiente.
 - Mientras solo se publique para Chrome, muestra únicamente su tabla. Cuando haya paquetes para Firefox, presenta su tabla por separado de la de Chrome e incluye solo los paquetes disponibles para cada navegador.
 - Cuando exista el launcher, aparece primero en la tabla de cada navegador para el que esté disponible.
 - Una release de una extensión adjunta únicamente su ZIP verificado; las filas de otras extensiones o del launcher enlazan a sus ZIP ya publicados, usando versiones concretas. Así se mantiene una release independiente por extensión sin duplicar los archivos.

@@ -1,21 +1,22 @@
 # jk-extensions
+
 A collection of lightweight browser extensions for Chrome and Firefox.
 
-## Organización
+## Organization
 
-Cada extensión independiente vive en `extensions/<nombre>/`, con su propio
-manifiesto y paquete. El launcher está en `launcher/` y no es necesario para
-usar las demás extensiones.
+Each independent extension lives in `extensions/<name>/`, with its own
+manifest and package. The launcher lives in `launcher/` and is not required
+to use the other extensions.
 
-La arquitectura, el flujo de publicación y el alcance actual están descritos
-en [spec.md](spec.md). La primera extensión todavía está por definir.
+The architecture, release workflow, and current scope are described in
+[spec.md](spec.md). The first extension has yet to be defined.
 
-## Probar el launcher
+## Try the launcher
 
-En Chrome, abre `chrome://extensions`, activa **Modo desarrollador** y
-selecciona **Cargar descomprimida**. Elige la carpeta `launcher/` y abre su
-popup desde la barra de extensiones. Su catálogo está vacío inicialmente.
+In Chrome, open `chrome://extensions`, enable **Developer mode**, and select
+**Load unpacked**. Choose the `launcher/` folder and open its popup from the
+extensions toolbar. Its catalog is initially empty.
 
-El launcher no instala extensiones automáticamente. Cuando el catálogo incluya
-extensiones, podrás consultar las instrucciones de instalación en el propio
-popup y conceder opcionalmente el permiso de gestión.
+The launcher does not install extensions automatically. Once the catalog
+includes extensions, you can find installation instructions in the popup and
+optionally grant the management permission.

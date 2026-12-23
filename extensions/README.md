@@ -1,8 +1,8 @@
-# Extensiones
+# Extensions
 
-Cada subcarpeta de esta carpeta contiene una extensión independiente. Su
-`manifest.json` está en la raíz y la misma estructura sirve para cargarla en
-Chrome y preparar su paquete.
+Each subfolder contains an independent extension. Its `manifest.json` is at
+the root, and the same structure is used to load it in Chrome and prepare its
+package.
 
-Consulta [la especificación](../spec.md) antes de crear una extensión. No
-incluyas este archivo en los paquetes individuales.
+Consult [the specification](../spec.md) before creating an extension. Do
+not include this file in individual packages.

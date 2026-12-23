@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "JK Launcher",
+  "version": "0.1.0",
+  "description": "Descubre y gestiona las extensiones de JK.",
+  "action": {
+    "default_title": "JK Launcher",
+    "default_popup": "popup/popup.html"
+  },
+  "optional_permissions": ["management"]
+}

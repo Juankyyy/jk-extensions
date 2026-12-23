@@ -1,0 +1,81 @@
+# Especificación de `jk-extensions`
+
+## Objetivo
+
+Crear extensiones ligeras que resuelvan tareas concretas de la navegación diaria. La primera plataforma es Chrome con Manifest V3. Firefox queda como objetivo posterior: cuando se incorpore, se reutilizará el código común y se separarán las diferencias de manifiesto o de API donde sea necesario.
+
+## Extensiones y ajustes
+
+- Cada extensión vive en `extensions/<nombre>/`, tiene su propio `manifest.json`, versión y paquete, y se instala y funciona de forma independiente.
+- Cada extensión ofrece los ajustes útiles para su función en su propia página de opciones. Las preferencias se guardan localmente y los valores predeterminados permiten usarla sin configurarla primero.
+- Antes de implementar una extensión, define qué problema resuelve, dónde debe funcionar, cómo se activa y cómo comprobar que cumple su objetivo.
+
+## Arquitectura y organización
+
+El repositorio agrupa paquetes independientes, sin una extensión principal obligatoria:
+
+```text
+jk-extensions/
+├── README.md
+├── spec.md
+├── launcher/
+│   ├── manifest.json
+│   ├── catalog.json
+│   └── popup/
+│       ├── popup.html
+│       ├── popup.css
+│       └── popup.js
+└── extensions/
+    └── <nombre>/
+        ├── manifest.json
+        └── options/
+            ├── options.html
+            ├── options.css
+            └── options.js
+```
+
+Este árbol es una guía, no una plantilla que obligue a crear archivos vacíos. Cada extensión incorpora solo lo que necesita: por ejemplo, `popup/`, scripts de contenido o un service worker cuando su función lo requiera. La carpeta de la extensión es la raíz cargable en Chrome y la raíz de su ZIP; no depende de archivos situados fuera de ella. Los documentos y pruebas que no sean necesarios en el navegador quedan fuera del paquete.
+
+Se emplean Manifest V3, HTML, CSS y JavaScript nativos, sin compilación ni dependencias por defecto. Los ajustes se guardan en `chrome.storage.local` y pertenecen a la extensión que los utiliza. Firefox se abordará cuando se incorpore esa plataforma, sin anticipar una estructura o compilación específicas.
+
+## Distribución y versiones
+
+Cada extensión se publica por separado en GitHub Releases. Su tag tiene el formato `<nombre>/v<versión>`, por ejemplo, `copiar-titulo/v0.1.0`. El nombre del ZIP identifica la extensión y su versión.
+
+1. Termina la extensión en su rama y prepara un ZIP con `manifest.json` en la raíz.
+2. Descomprime ese ZIP y carga la carpeta en Chrome. Comprueba que se instala y que funcionan la utilidad y sus ajustes. Aplica las verificaciones de ligereza de `AGENTS.md`.
+3. Integra en `main` y etiqueta el commit que corresponde al contenido verificado. Si el contenido del paquete cambia al integrar, vuelve a prepararlo y probarlo antes de etiquetar.
+4. Publica el ZIP verificado en la release del tag junto con una descripción de los cambios y las instrucciones de instalación.
+
+En las primeras versiones, la instalación es manual: descarga y descomprime el ZIP, activa **Modo desarrollador** en `chrome://extensions` y elige **Cargar descomprimida** para seleccionar la carpeta con `manifest.json`. Para actualizar, reemplaza los archivos de esa carpeta con los de la nueva versión y pulsa **Recargar** en `chrome://extensions`.
+
+### Notas y descargas de la release
+
+Las notas se inspiran en la [release v0.5.0 de Auto Queue](https://github.com/Juankyyy/auto-queue/releases/tag/v0.5.0): comienzan con un resumen breve y usan encabezados con emojis y listas claras que expliquen los cambios para el usuario. Incluye solo las secciones que aporten información en esa versión, como **✨ Novedades**, **🛠️ Correcciones**, **🪶 Ligereza** y **🚀 Instalación**. Las cifras de tamaño o rendimiento deben estar medidas.
+
+La sección **📦 Descargas** facilita la descarga independiente de cada extensión disponible:
+
+- Muestra una tabla por navegador, con columnas **Archivo**, **Tamaño** y **Qué es**. Usa el tamaño real y enlaza cada nombre de archivo directamente al ZIP correspondiente.
+- Mientras solo se publique para Chrome, muestra únicamente su tabla. Cuando haya paquetes para Firefox, presenta su tabla por separado de la de Chrome e incluye solo los paquetes disponibles para cada navegador.
+- Cuando exista el launcher, aparece primero en la tabla de cada navegador para el que esté disponible.
+- Una release de una extensión adjunta únicamente su ZIP verificado; las filas de otras extensiones o del launcher enlazan a sus ZIP ya publicados, usando versiones concretas. Así se mantiene una release independiente por extensión sin duplicar los archivos.
+
+## Launcher opcional
+
+El launcher ofrece un punto central para consultar el catálogo del proyecto y gestionar sus extensiones. Se instala y funciona de forma independiente; las preferencias de cada utilidad siguen guardándose en la extensión que las utiliza.
+
+En Chrome, el launcher podrá solicitar el permiso `management` para activar o desactivar las extensiones instaladas del proyecto. En Firefox, [`management.setEnabled()`](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/management/setEnabled) solo permite cambiar el estado de los temas. Si se incorpora Firefox, el launcher podrá ofrecer el catálogo y el acceso a los ajustes y dejar la activación en el gestor del navegador.
+
+El launcher es un paquete independiente en `launcher/`:
+
+- Un catálogo local incluirá, para cada extensión, su nombre, descripción, identificador de Chrome y enlace a la descarga publicada. Se mostrará sin consultar la red en segundo plano.
+- El permiso `management` se declarará como opcional y se solicitará mediante una acción explícita del usuario. Sin él, el catálogo seguirá disponible, pero no se afirmará que las extensiones estén instaladas o ausentes.
+- Con permiso, se consultarán los identificadores del catálogo para mostrar las extensiones activas, desactivadas o no instaladas. La activación y desactivación se iniciarán mediante una acción del usuario y se contemplarán los errores o confirmaciones del navegador.
+- El acceso a **Ajustes** corresponderá a la extensión activa. Antes de cerrar la implementación, se verificará en Chrome cómo abrir desde el launcher la página indicada por `management.ExtensionInfo.optionsUrl`.
+- Los identificadores de Chrome deberán ser estables antes de publicar cada primer ZIP para que el catálogo pueda reconocer las instalaciones. Se documentará y verificará su conservación al cargar el paquete desde otra carpeta; el campo público [`key`](https://developer.chrome.com/docs/extensions/reference/manifest/key) del manifiesto permite mantener un ID coherente. No se incluirán claves privadas en el repositorio ni en los paquetes.
+
+El catálogo inicial está vacío. `catalog.json` contiene una lista de objetos con `name`, `description`, `id` de Chrome y `downloadUrl` HTTPS de GitHub. Añadir o modificar entradas requiere distribuir una nueva versión del launcher. El popup muestra las entradas en orden alfabético y ofrece instrucciones de instalación manual; no instala ni actualiza extensiones automáticamente. Solo solicita el permiso de gestión cuando el usuario pulsa el botón correspondiente y el catálogo contiene entradas. No usa scripts de contenido ni service worker.
+
+## Primera extensión
+
+Pendiente de definir: la tarea de navegación que se quiere simplificar, los sitios donde ocurre y el comportamiento esperado.

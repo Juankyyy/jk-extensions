@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JK Launcher</title>
+  <link rel="stylesheet" href="popup.css">
+  <script src="popup.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <span class="logo" aria-hidden="true">JK</span>
+    <div>
+      <h1>JK Launcher</h1>
+      <p class="muted">Extensiones del proyecto</p>
+    </div>
+  </header>
+
+  <main>
+    <div id="message" role="status" aria-live="polite"></div>
+    <section id="management" hidden aria-label="Gestión de extensiones">
+      <p id="management-description" class="muted"></p>
+      <button id="management-button" type="button"></button>
+    </section>
+    <section id="catalog" aria-label="Catálogo de extensiones"></section>
+    <button id="retry" type="button" hidden>Reintentar</button>
+  </main>
+
+  <footer>
+    <details>
+      <summary>Cómo instalar</summary>
+      <ol>
+        <li>Descarga y descomprime el ZIP de la extensión.</li>
+        <li>Abre <strong>chrome://extensions</strong> y activa el modo desarrollador.</li>
+        <li>Selecciona <strong>Cargar descomprimida</strong> y elige la carpeta descomprimida.</li>
+      </ol>
+      <p>Para actualizar, sustituye los archivos y pulsa <strong>Recargar</strong> en Chrome.</p>
+    </details>
+  </footer>
+</body>
+</html>

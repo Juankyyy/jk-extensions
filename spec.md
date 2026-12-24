@@ -50,7 +50,7 @@ El launcher y cada extensión mantienen su propia versión en `manifest.json`, i
 
 Para JK Launcher, usa el nombre `jk-launcher-<versión>-<navegador>.zip`, por ejemplo `jk-launcher-0.1.0-chrome.zip`.
 
-Por ejemplo, `jk-extensions v0.1.0` puede incluir JK Launcher `0.1.0` y JK YouTube `0.1.0`; `jk-extensions v0.1.1`, solo JK Launcher `0.1.1`; y `jk-extensions v0.1.2`, solo JK YouTube `0.1.1`. En este último caso, el ZIP para la plataforma Chromium se llama `youtube-tweaks-0.1.1-chrome.zip`.
+Por ejemplo, `jk-extensions v0.1.0` puede incluir JK Launcher `0.1.0` y JK YouTube `0.1.0`; `jk-extensions v0.1.1`, solo JK Launcher `0.1.1`; y `jk-extensions v0.1.2`, JK Launcher `0.1.2`, JK Volume `0.1.0` y JK YouTube `0.1.1`. Sus ZIP para la plataforma Chromium se llaman, respectivamente, `jk-launcher-0.1.2-chrome.zip`, `volume-0.1.0-chrome.zip` y `youtube-tweaks-0.1.1-chrome.zip`.
 
 1. Termina en sus ramas los componentes que se van a publicar y prepara cada ZIP con `manifest.json` y una copia de `LICENSE` en la raíz.
 2. Descomprime cada ZIP y carga la carpeta en el navegador que se vaya a verificar. Comprueba que se instala y que funcionan la utilidad y sus ajustes. Aplica las verificaciones de ligereza de `AGENTS.md`.
@@ -78,23 +78,25 @@ En la plataforma Chromium, el launcher requiere el permiso `management` para act
 
 El launcher es un paquete independiente en `launcher/`:
 
-- Un catálogo local incluirá, para cada extensión, su nombre, descripción, identificador de extensión de Chromium y enlace directo al ZIP de una release concreta. Se mostrará sin consultar la red en segundo plano. Mantén disponibles las URL que usan los launchers ya publicados, aunque esos ZIP se incluyan también en una release unificada.
+- Un catálogo local incluirá, para cada extensión, su nombre, descripción, identificador de extensión de Chromium, nombre de release y enlace directo al ZIP de una release concreta. Se mostrará sin consultar la red en segundo plano. Mantén disponibles las URL que usan los launchers ya publicados, aunque esos ZIP se incluyan también en una release unificada.
 - El permiso `management` se declara como obligatorio. El navegador puede mostrar un aviso al instalar o actualizar; el launcher no puede concederse permisos en silencio. Si falla la consulta, el catálogo seguirá disponible, pero no se afirmará que las extensiones estén instaladas o ausentes.
 - Con permiso, se consultarán los identificadores del catálogo para mostrar las extensiones activas, desactivadas o no instaladas. La activación y desactivación se iniciarán mediante una acción del usuario y se contemplarán los errores o confirmaciones del navegador.
 - El acceso a **Ajustes** corresponderá a la extensión activa. Antes de cerrar la implementación, se verificará en el navegador cómo abrir desde el launcher la página indicada por `management.ExtensionInfo.optionsUrl`.
 - Los identificadores de extensión de Chromium deberán ser estables antes de publicar cada primer ZIP para que el catálogo pueda reconocer las instalaciones. Se documentará y verificará su conservación al cargar el paquete desde otra carpeta; el campo público [`key`](https://developer.chrome.com/docs/extensions/reference/manifest/key) del manifiesto permite mantener un ID coherente. No se incluirán claves privadas en el repositorio ni en los paquetes.
 
-El catálogo de la primera versión incluye JK YouTube. `catalog.json` contiene una lista de objetos con `name`, `description`, `id` de extensión de Chromium y `downloadUrl` HTTPS de GitHub; `version` y `features` son opcionales. `features` es una lista de descripciones no vacías en español. Cada ID y URL de descarga debe ser único. Añadir o modificar entradas requiere distribuir una nueva versión del launcher.
+El catálogo incluye JK Volume y JK YouTube. `catalog.json` contiene una lista de objetos con `name`, `description`, `id` de extensión de Chromium, `releaseName` y `downloadUrl` HTTPS de GitHub; `version` y `features` son opcionales. `features` es una lista de descripciones no vacías en español. Cada ID, nombre de release y URL de descarga debe ser único. Añadir o modificar entradas requiere distribuir una nueva versión del launcher.
 
-Los IDs de extensión de Chromium son `djcfkocpgemefcpggkbdpdclbegblcme` para JK Launcher y `goabjegimpnbakimpppjeoggmhihclhb` para JK YouTube. Conserva las claves públicas de sus manifiestos al actualizar los paquetes.
+Los IDs de extensión de Chromium son `djcfkocpgemefcpggkbdpdclbegblcme` para JK Launcher, `ehmbjelcplelkiccianbjhacmopccfmf` para JK Volume y `goabjegimpnbakimpppjeoggmhihclhb` para JK YouTube. Conserva las claves públicas de sus manifiestos al actualizar los paquetes.
 
 El popup organiza la información en **Inicio**, **Extensiones**, **Tienda** y **Ajustes**. El resumen y la biblioteca se limitan a las extensiones del catálogo: sin permiso o si falla una consulta, los datos correspondientes se presentan como sin comprobar, nunca como cero. La tienda ofrece descargas e instrucciones de instalación manual; no instala ni actualiza extensiones automáticamente.
 
+Al abrir el popup, el launcher consulta las releases públicas de GitHub mediante `api.github.com`, sin sondeo ni actividad en segundo plano. En Ajustes se puede desactivar esa consulta automática; la preferencia se guarda localmente y está activada por defecto. **Comprobar actualizaciones** permite consultar manualmente aunque esté desactivada. Compara la última versión estable de cada componente con la instalada y muestra los ZIP disponibles. Los tags unificados siguen `v<versión>`; cada ZIP indica la versión propia del componente con el formato `<nombre>-<versión>-chrome.zip` y el nombre `jk-launcher` para el launcher. También se reconocen los tags históricos `<nombre>/v<versión>` y el nombre anterior `launcher` para su ZIP. Si falla la consulta, lo indica y la tienda conserva el enlace local como alternativa, que puede estar desactualizada. Las actualizaciones se instalan manualmente.
+
 Cuando una entrada tenga funciones, la tienda las muestra en su ficha y la biblioteca las ofrece en un desplegable cerrado por defecto. El README principal también describe en inglés las funciones de cada extensión y señala si aún está en desarrollo; se mantienen ambas descripciones actualizadas cuando cambie su comportamiento.
 
-El permiso `downloads` es opcional y se solicita desde Ajustes. Cuando se concede, el launcher consulta el historial del navegador para reconocer descargas completadas de las URL exactas del catálogo; el permiso da acceso al historial de descargas. La información del navegador sobre la existencia de un archivo puede quedar desactualizada. El permiso opcional puede retirarse en Ajustes. El popup consulta los datos mientras está abierto, sin scripts de contenido, service worker ni sondeo periódico.
+El permiso `downloads` es opcional y se puede activar o retirar desde Tienda. El diálogo explicativo solo se abre al pulsar el control de seguimiento, sin impedir el uso de la tienda ni de Extensiones si se rechaza. Cuando se concede, el launcher consulta el historial del navegador para reconocer descargas completadas de las URL exactas del catálogo o de la última versión publicada; el permiso da acceso al historial de descargas. La información del navegador sobre la existencia de un archivo puede quedar desactualizada. El popup consulta los datos mientras está abierto, sin scripts de contenido, service worker ni sondeo periódico.
 
-Las API de extensiones disponibles no proporcionan al launcher cifras de CPU y memoria por extensión. La interfaz remite al administrador de tareas del navegador, si está disponible, en lugar de mostrar cifras estimadas.
+Las API de extensiones disponibles no proporcionan al launcher cifras de CPU y memoria por extensión; no se muestran cifras estimadas.
 
 ## JK YouTube
 

@@ -1,12 +1,25 @@
 [
   {
+    "name": "JK Volume",
+    "description": "Ajusta el volumen de cada pestaña.",
+    "id": "ehmbjelcplelkiccianbjhacmopccfmf",
+    "releaseName": "volume",
+    "version": "0.1.0",
+    "features": [
+      "Ajusta el volumen de cada pestaña entre el 0 % y el 600 % y restáuralo al 100 %.",
+      "Consulta las pestañas con audio o con ajustes activos y configura el límite máximo."
+    ],
+    "downloadUrl": "https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.2/volume-0.1.0-chrome.zip"
+  },
+  {
     "name": "JK YouTube",
     "description": "Mejoras ligeras para YouTube.",
     "id": "goabjegimpnbakimpppjeoggmhihclhb",
-    "version": "0.1.0",
+    "releaseName": "youtube-tweaks",
+    "version": "0.1.1",
     "features": [
       "Abre los canales en la pestaña Vídeos de forma predeterminada. Puedes volver a Inicio o desactivar la función en Ajustes."
     ],
-    "downloadUrl": "https://github.com/Juankyyy/jk-extensions/releases/download/youtube-tweaks/v0.1.0/youtube-tweaks-0.1.0-chrome.zip"
+    "downloadUrl": "https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.2/youtube-tweaks-0.1.1-chrome.zip"
   }
 ]

@@ -4,6 +4,11 @@ const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
 const message = document.querySelector("#message");
 const retryButton = document.querySelector("#retry");
 const downloadsButton = document.querySelector("#downloads-button");
+const checkUpdatesButton = document.querySelector("#check-updates");
+const autoUpdatesInput = document.querySelector("#auto-updates");
+const downloadsDialog = document.querySelector("#downloads-dialog");
+const downloadsAllow = document.querySelector("#downloads-allow");
+const downloadsDismiss = document.querySelector("#downloads-dismiss");
 
 let entries = [];
 let catalogLoaded = false;
@@ -13,6 +18,10 @@ let managementKnown = false;
 let downloadsKnown = false;
 let installed = new Map();
 let downloaded = new Map();
+let updates = new Map();
+let checkingUpdates = false;
+let updateController = null;
+let autoUpdates = null;
 
 function notify(text = "") {
   message.textContent = text;
@@ -50,10 +59,13 @@ function validateCatalog(data) {
   if (!Array.isArray(data)) throw new Error("The catalog must be an array.");
   const ids = new Set();
   const urls = new Set();
+  const releaseNames = new Set();
   return data.map((entry) => {
     if (!entry || typeof entry.name !== "string" || !entry.name.trim() ||
         typeof entry.description !== "string" || !entry.description.trim() ||
         typeof entry.id !== "string" || !/^[a-p]{32}$/.test(entry.id) ||
+        typeof entry.releaseName !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.releaseName) ||
+        entry.releaseName === "launcher" || releaseNames.has(entry.releaseName) ||
         typeof entry.downloadUrl !== "string" ||
         (entry.version !== undefined && (typeof entry.version !== "string" || !entry.version.trim())) ||
         (entry.features !== undefined && (!Array.isArray(entry.features) ||
@@ -66,6 +78,7 @@ function validateCatalog(data) {
       throw new Error("The catalog contains an invalid or duplicate URL or identifier.");
     }
     ids.add(entry.id);
+    releaseNames.add(entry.releaseName);
     urls.add(url.href);
     return { ...entry, downloadUrl: url.href };
   }).sort((a, b) => a.name.localeCompare(b.name, "es"));
@@ -129,13 +142,57 @@ async function refreshDownloads() {
   hasDownloads = await chrome.permissions.contains({ permissions: ["downloads"] });
   if (!hasDownloads) return;
   const results = await Promise.all(entries.map(async (entry) => {
-    const matches = await chrome.downloads.search({
-      url: entry.downloadUrl, state: "complete", orderBy: ["-startTime"]
-    });
+    const latest = updates.get(entry.releaseName);
+    const urls = new Set([...(latest?.state === "ok" ? [latest.downloadUrl] : []), entry.downloadUrl]);
+    const matches = (await Promise.all(Array.from(urls, (url) => chrome.downloads.search({
+      url, state: "complete", orderBy: ["-startTime"]
+    })))).flat();
     return [entry.id, matches.find((item) => item.exists)];
   }));
   downloaded = new Map(results.filter(([, item]) => item));
   downloadsKnown = true;
+}
+
+async function checkUpdates() {
+  if (checkingUpdates) return;
+  checkingUpdates = true;
+  const controller = new AbortController();
+  updateController = controller;
+  updates = new Map();
+  render();
+  try {
+    const releases = await Releases.fetchAll(fetch, controller.signal);
+    if (controller.signal.aborted) return;
+    for (const name of ["launcher", ...entries.map((entry) => entry.releaseName)]) {
+      updates.set(name, Releases.select(releases, name));
+    }
+  } catch {
+    if (controller.signal.aborted) return;
+    for (const name of ["launcher", ...entries.map((entry) => entry.releaseName)]) {
+      updates.set(name, { state: "error" });
+    }
+  }
+  if (updateController !== controller) return;
+  updateController = null;
+  checkingUpdates = false;
+  try {
+    await refreshDownloads();
+  } catch {
+    downloadsKnown = false;
+  }
+  render();
+}
+
+function updateDescription(result, currentVersion) {
+  if (checkingUpdates) return "Comprobando actualizaciones…";
+  if (!result) return "Actualizaciones sin comprobar.";
+  if (result.state === "error") return "No se pudo comprobar la versión publicada.";
+  if (result.state === "unpublished") return "No hay ninguna release estable publicada.";
+  if (!currentVersion) return `Última versión publicada: ${result.version}`;
+  const comparison = Releases.compareVersions(result.version, currentVersion);
+  if (comparison === null) return "No se pudo comparar la versión instalada.";
+  if (comparison > 0) return `Actualización disponible: ${currentVersion} → ${result.version}`;
+  return `Versión instalada: ${currentVersion}. Última publicada: ${result.version}`;
 }
 
 async function refreshData() {
@@ -198,22 +255,32 @@ function makeCard(entry, store = false) {
   card.append(heading);
   if (store) card.append(makeText("p", entry.description, "description"));
   if (store && entry.features?.length) card.append(makeFeatures(entry.features, true));
-  const version = info ? info.version : entry.version;
-  if (version) card.append(makeText("p", `Versión ${version}`, "description"));
+  const latest = updates.get(entry.releaseName);
+  card.append(makeText("p", updateDescription(latest, info?.version), "description"));
+  if (store && latest?.state !== "ok") {
+    const catalogVersion = entry.version ? `Versión del catálogo: ${entry.version}. ` : "";
+    card.append(makeText("p", `${catalogVersion}La descarga local puede no ser la última versión.`, "description"));
+  }
   if (download) card.append(makeText("p", "ZIP descargado registrado en el navegador", "description"));
   const actions = document.createElement("div");
   actions.className = "actions";
+  const hasUpdate = info && latest?.state === "ok" &&
+    Releases.compareVersions(latest.version, info.version) > 0;
   if (!store && info) {
     if (info.enabled && info.optionsUrl) actions.append(makeButton("Ajustes", () => openSettings(info), true));
     if (info.enabled && info.mayDisable) actions.append(makeButton("Desactivar", (event) => setEnabled(entry, false, event.currentTarget)));
     if (!info.enabled && info.mayEnable !== false) actions.append(makeButton("Activar", (event) => setEnabled(entry, true, event.currentTarget), true));
+    if (hasUpdate) {
+      actions.append(makeDownload(latest));
+      actions.append(makeButton("Cómo instalar", showInstallation));
+    }
   }
   if (!store && download) {
     actions.append(makeButton("Mostrar en carpeta", () => chrome.downloads.show(download.id)));
-    actions.append(makeButton("Cómo instalar", showInstallation));
+    if (!hasUpdate) actions.append(makeButton("Cómo instalar", showInstallation));
   }
   if (store) {
-    actions.append(makeDownload(entry));
+    actions.append(makeDownload(latest?.state === "ok" ? latest : entry));
     actions.append(makeButton("Cómo instalar", showInstallation));
   }
   if (actions.childElementCount) card.append(actions);
@@ -222,6 +289,21 @@ function makeCard(entry, store = false) {
 }
 
 function render() {
+  const launcherUpdate = document.querySelector("#launcher-update");
+  const latestLauncher = updates.get("launcher");
+  const launcherVersion = chrome.runtime.getManifest().version;
+  launcherUpdate.replaceChildren(
+    makeText("h3", "JK Launcher"),
+    makeText("p", updateDescription(latestLauncher, launcherVersion), "description")
+  );
+  if (latestLauncher?.state === "ok" && Releases.compareVersions(latestLauncher.version, launcherVersion) > 0) {
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    actions.append(makeDownload(latestLauncher), makeButton("Cómo instalar", showInstallation));
+    launcherUpdate.append(actions);
+  }
+  checkUpdatesButton.disabled = checkingUpdates;
+  checkUpdatesButton.textContent = checkingUpdates ? "Comprobando…" : "Comprobar actualizaciones";
   const knownEntries = managementKnown ? entries.filter((entry) => installed.has(entry.id)) : [];
   document.querySelector("#available-count").textContent = catalogLoaded ? entries.length : "—";
   document.querySelector("#installed-count").textContent = catalogLoaded && managementKnown ? knownEntries.length : "—";
@@ -250,19 +332,17 @@ function render() {
     : "No se encontraron resultados entre los datos consultados.");
   else libraryEntries.forEach((entry) => library.append(makeCard(entry)));
   if (entries.length && !managementKnown) library.append(makeText("p", "Instalaciones sin comprobar. Vuelve a abrir el launcher para intentarlo de nuevo.", "muted"));
-  if (entries.length && !downloadsKnown) library.append(makeText("p", "Descargas sin comprobar. Revisa el seguimiento de descargas en Ajustes.", "muted"));
+  if (entries.length && !downloadsKnown) library.append(makeText("p", hasDownloads === false
+    ? "Seguimiento de descargas desactivado. Puedes activarlo en Tienda."
+    : "Descargas sin comprobar. Revisa el seguimiento de descargas en Tienda.", "muted"));
 
   const store = document.querySelector("#store-list");
   store.replaceChildren();
   if (!catalogLoaded) emptyList(store, "No se pudo cargar el catálogo.");
   else if (!entries.length) emptyList(store, "Aún no hay extensiones disponibles.");
   else entries.forEach((entry) => store.append(makeCard(entry, true)));
-  document.querySelector("#management-status").textContent = hasManagement === null
-    ? "Sin comprobar" : hasManagement ? "Necesario" : "No disponible";
-  document.querySelector("#downloads-status").textContent = hasDownloads === null
-    ? "Sin comprobar" : hasDownloads ? "Habilitado" : "Deshabilitado";
   downloadsButton.textContent = hasDownloads === null ? "Comprobar permiso"
-    : hasDownloads ? "Quitar permiso" : "Conceder permiso";
+    : hasDownloads ? "Desactivar seguimiento de descargas" : "Activar seguimiento de descargas";
 }
 
 async function changeDownloadsPermission(button) {
@@ -290,11 +370,58 @@ async function changeDownloadsPermission(button) {
   }
 }
 
-downloadsButton.addEventListener("click", () => changeDownloadsPermission(downloadsButton));
+downloadsButton.addEventListener("click", () => {
+  if (hasDownloads === false) {
+    downloadsDialog.showModal();
+  } else {
+    changeDownloadsPermission(downloadsButton);
+  }
+});
+downloadsAllow.addEventListener("click", () => {
+  downloadsDialog.close();
+  changeDownloadsPermission(downloadsButton);
+});
+downloadsDismiss.addEventListener("click", () => downloadsDialog.close());
+checkUpdatesButton.addEventListener("click", checkUpdates);
+
+async function loadPreferences() {
+  try {
+    const result = await chrome.storage.local.get({ autoUpdates: true });
+    autoUpdates = result.autoUpdates !== false;
+    autoUpdatesInput.checked = autoUpdates;
+    autoUpdatesInput.disabled = false;
+  } catch {
+    autoUpdates = null;
+    notify("No se pudieron cargar los ajustes. Vuelve a abrir el launcher.");
+  }
+}
+
+autoUpdatesInput.addEventListener("change", async () => {
+  const previous = autoUpdates;
+  const next = autoUpdatesInput.checked;
+  autoUpdatesInput.disabled = true;
+  notify();
+  try {
+    await chrome.storage.local.set({ autoUpdates: next });
+    autoUpdates = next;
+    if (!next) {
+      updateController?.abort();
+      updateController = null;
+      checkingUpdates = false;
+      updates = new Map();
+      render();
+    }
+  } catch {
+    autoUpdatesInput.checked = previous;
+    notify("No se pudo guardar el ajuste de actualizaciones.");
+  } finally {
+    autoUpdatesInput.disabled = false;
+  }
+});
 
 async function load() {
   retryButton.hidden = true;
-  notify();
+  if (autoUpdates !== null) notify();
   try {
     const response = await fetch(chrome.runtime.getURL("catalog.json"));
     if (!response.ok) throw new Error("Could not load the catalog.");
@@ -308,7 +435,8 @@ async function load() {
   }
   await refreshData();
   render();
+  if (autoUpdates === true) checkUpdates();
 }
 
 retryButton.addEventListener("click", load);
-load();
+loadPreferences().then(load);

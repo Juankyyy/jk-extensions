@@ -15,7 +15,7 @@ tasks. **JK Launcher** is the recommended way to discover and manage them.
 
 **[Download JK Launcher][launcher-download]** · [Browse individual extensions](#-extensions)
 
-[launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.0/jk-launcher-0.1.0-chrome.zip
+[launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.2/jk-launcher-0.1.2-chrome.zip
 
 The project currently targets the Chromium extension platform. Compatibility with
 individual browsers has not necessarily been verified. Firefox is a future goal, not
@@ -31,13 +31,14 @@ JK Launcher brings the project catalog together in one popup:
   active extension's settings when available.
 - **Store**: find download links and manual installation instructions for extensions in
   the catalog.
-- **Settings**: review permissions and optionally enable download tracking.
-- **Local catalog**: the launcher reads its bundled catalog without checking the network
-  in the background. It does not install or update extensions automatically.
+- **Settings**: choose whether to check for updates when opening the launcher.
+- **Updates**: by default, opening the popup checks GitHub for stable releases of the launcher and
+  catalog extensions. You can disable this in Settings or check manually. There is no background
+  polling, and installations and updates remain manual.
 
 ## 🧩 Extensions
 
-### <img src="extensions/volume/icons/icon-32.png" alt="" width="32" height="32"> JK Volume (in development)
+### <img src="extensions/volume/icons/icon-32.png" alt="" width="32" height="32"> JK Volume
 
 - Adjust each tab from 0% to 600% and reset it to its original volume.
 - See the slider and percentage change color as the volume rises above 200%.
@@ -83,12 +84,15 @@ the browser's extension manager.
   when you choose. If the query fails, their state is shown as unchecked rather than
   assumed.
 - **Downloads (`downloads`)** is optional and can be granted or removed in the launcher's
-  **Ajustes** tab. It gives access to the browser's download history; the launcher searches
-  for completed downloads matching catalog URLs. It does not scan folders, and the browser's
+  **Tienda** tab. It gives access to the browser's download history; the launcher searches
+  for completed downloads matching catalog or latest release URLs. It does not scan folders, and the browser's
   information about whether a downloaded file still exists may be out of date.
 - Each extension's settings belong to that extension and are stored locally. The
   launcher reads its data while its popup is open; it has no content scripts, service
   worker or periodic background polling.
+- **GitHub API access** is used while the popup is open to check public releases.
+  If the check fails, the store still offers its bundled catalog link, which may be old.
+- **Storage (`storage`)** keeps the launcher's automatic update-check preference locally.
 
 ## 🛠️ For developers
 
@@ -117,6 +121,10 @@ Each extension has its own version and ZIP. A GitHub release groups only the
 packages published or updated together. See
 [spec.md](spec.md#distribución-y-versiones) for the verification and release workflow,
 and [AGENTS.md](AGENTS.md) for project conventions.
+The launcher checks unified `v<version>` releases for assets named
+`<component>-<version>-chrome.zip` (using `jk-launcher` for the launcher), and
+also recognizes historical `<component>/v<version>` releases, whose launcher
+asset uses `launcher-<version>-chrome.zip`.
 
 </details>
 

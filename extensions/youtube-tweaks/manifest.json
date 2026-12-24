@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "JK YouTube",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA609+BCz45/cFIR9yRQWUJgk8NZ90izCN41a1w9pQVsh67cxFfMG3C4eH2ZOr2fu5cP6Y+mg9EFci6fFMDddhSjrYsmkzBPBTLjeLy3fkXrNmEbUfvXD62ZNEnPJRYklzKmKo9r0Z4j3c45sokNw9MvNwxzR4GukByqWr5wiK/yCKIB3Np9cOEGWD1cKCWH9/67jHwzxXrB8DR7x1CqDGmStryVItcXztKF8nmGAE07AIf+w3ZvmXTPP+SotTdGuKkGmyKeSLin5XtxEzl8KiAseK0z4gMJBGeqx5BsTpyG/eHOfl/6smo6ndFAO1pbvTvkW+pp9XSjBfzW88ruhgiQIDAQAB",
   "description": "Lightweight improvements for YouTube.",
   "icons": {

@@ -3,6 +3,7 @@
   "name": "JK Volume",
   "description": "Adjust each tab's volume from 0% to 600%.",
   "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsMpavCg/jSsQe/gdM/fsGu+trCWO4mfzojFuRMi2XG6mPAPTpV9iGQJUkSfnwfJ7zdETxlTmylSdOlNxkfzHhtFKJNl3udzPEII4DE1XsYqiQfW+YfqXajJcThmoIJUmuju6PPJxDUENDcuRti1C9RfyoaOxELzCXs3wX8FNzQ3jaXAfmhjJmHw2zRDE9yGj+Rzur/sY12vtHF17Xb3hKPrktbAYAJWKven2ru5hocburZGPq9gxpk/HHMWnIYIKCV5GSHW2JYxuRlQkfPisJrUCx0Cc5Weqps7WH8T7fT62CK5UfoCguyamqPEvedX9XY1KIUVrIqod0shz8S2wsQIDAQAB",
   "minimum_chrome_version": "116",
   "permissions": ["tabCapture", "offscreen", "tabs", "storage"],
   "icons": {

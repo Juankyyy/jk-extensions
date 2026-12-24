@@ -109,3 +109,20 @@ Para verificar el ZIP en Chrome:
 - Abre enlaces directos a Vídeos, Shorts, En directo y otras pestañas sin que se redirijan.
 - Desactiva y activa la opción con pestañas de YouTube abiertas. Reinicia Chrome y verifica que se conserva la preferencia.
 - Repite las comprobaciones en escritorio y en `m.youtube.com`.
+
+## JK Volume
+
+JK Volume ajusta de 0 % a 600 % el audio de la pestaña activa en Chrome 116 o posterior. El popup muestra el nivel, permite volver al 100 % y lista las pestañas con audio o con un ajuste activo, incluidas las de otras ventanas. Al elegir otra pestaña se abre esa pestaña; para ajustarla se vuelve a abrir el popup allí.
+
+El cambio se aplica al confirmar el deslizador. Al moverlo, el porcentaje y el deslizador cambian de color gradualmente por encima del 200 % según el nivel real: ámbar al 300 %, naranja al 450 % y rojo al 600 %. El nivel se mantiene al cerrar el popup, cambiar de pestaña, pausar o navegar en la pestaña capturada, mientras Chrome mantenga la captura. Al restablecer el 100 %, cerrar la pestaña o interrumpir la captura se libera su audio. Los ajustes de cada pestaña no se escriben en disco. El límite máximo sí se guarda en `chrome.storage.local` (600 % por defecto); al reducirlo también se recortan los niveles activos que lo superen.
+
+La extensión usa `tabCapture` bajo una acción del usuario y un documento invisible con Web Audio para aplicar la ganancia localmente al flujo de audio de cada pestaña. El documento se cierra cuando termina el último ajuste. `tabs` permite mostrar los títulos de la lista y detectar el silencio del navegador. No hay acceso a sitios mediante permisos de host, scripts de contenido, grabación, envío de audio ni sondeo periódico. Chrome muestra su indicador de captura y puede limitar la pantalla completa.
+
+Para verificar el ZIP en Chrome:
+
+- Con dos pestañas con audio, preferiblemente en ventanas distintas, ajusta una al 200 % y otra al 0 %. Cierra y reabre el popup; comprueba los niveles independientes, la lista y el salto de ventana.
+- Pausa y reanuda, navega en la misma pestaña y comprueba el silencio de Chrome mientras hay un ajuste activo.
+- Reduce el límite con un nivel por encima de él. Comprueba el recorte y que el límite se conserva al reiniciar Chrome.
+- En los temas claro y oscuro, arrastra el deslizador por encima del 200 % y comprueba que el color cambia durante el arrastre. Con el límite en 300 %, ese nivel debe seguir viéndose ámbar.
+- Restablece con el botón y con el deslizador al 100 %. Comprueba que vuelve el audio normal, que desaparece el indicador de captura y que se libera el documento al terminar la última captura. Repite cerrando una pestaña ajustada y cancelando la captura desde Chrome, si ofrece ese control.
+- Comprueba el indicador y la pantalla completa durante la captura. En una pestaña que Chrome no permita capturar, comprueba que aparece un mensaje y que otra pestaña sigue ajustándose normalmente.

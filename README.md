@@ -36,6 +36,13 @@ JK Launcher brings the project catalog together in one popup:
 
 ## 🧩 Extensions
 
+### <img src="extensions/volume/icons/icon-32.png" alt="" width="32" height="32"> JK Volume (in development)
+
+- Adjust each Chrome tab from 0% to 600% and reset it to its original volume.
+- See the slider and percentage change color as the volume rises above 200%.
+- Find and switch to tabs with audio or an active adjustment.
+- Set a maximum volume in the extension's local settings. Requires Chrome 116 or later.
+
 ### <img src="assets/youtube-tweaks.png" alt="" width="32" height="32"> JK YouTube
 
 Lightweight improvements for YouTube.
@@ -94,12 +101,15 @@ To update, replace that folder's files with the new version and select **Reload*
 | `assets/` | Visual assets used by this README |
 | `spec.md` | Project scope, architecture and release workflow (Spanish) |
 
-The launcher uses Manifest V3, native HTML, CSS and JavaScript. No build step or
-dependencies are required. Load `launcher/` or `extensions/youtube-tweaks/` and
-reload the extension after changing its files.
+The launcher and extensions use Manifest V3, native HTML, CSS and JavaScript.
+No build step or dependencies are required. Load `launcher/`,
+`extensions/youtube-tweaks/` or `extensions/volume/` and reload the extension
+after changing its files.
 
-Run JK YouTube's automated checks with
-`node --test tests/channel-videos.test.js tests/options.test.js`.
+Run the automated checks with `node --test tests/*.test.js`. JK Volume's
+automated test simulates audio capture and cleanup; use the
+[Chrome verification steps](spec.md#jk-volume) to check the real audio, popup
+and settings.
 
 Each extension has its own version and ZIP. A GitHub release groups only the
 packages published or updated together. See

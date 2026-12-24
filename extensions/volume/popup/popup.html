@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JK Volume</title>
+  <link rel="stylesheet" href="../ui.css">
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="brand">
+      <img src="../icons/icon-48.png" srcset="../icons/icon-128.png 2x" width="34" height="34" alt="">
+      <h1>JK Volume</h1>
+    </div>
+    <button id="settings" class="quiet-button" type="button">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 7h5m4 0h7M4 17h9m4 0h3"/>
+        <circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>
+      </svg>
+      Ajustes
+    </button>
+  </header>
+  <main>
+    <section class="control" aria-labelledby="tab-heading">
+      <h2 id="tab-heading" class="eyebrow">Pestaña actual</h2>
+      <p id="tab-title">Cargando…</p>
+      <div class="level">
+        <label for="slider">Volumen</label>
+        <span id="value" aria-hidden="true">—</span>
+      </div>
+      <div class="slider-control">
+        <div class="slider-rail" aria-hidden="true"></div>
+        <input id="slider" type="range" min="0" max="600" step="1" value="100" disabled>
+        <div class="scale muted" aria-hidden="true">
+          <span>0 %</span>
+          <span id="normal-mark">100 %</span>
+          <span id="limit">600 %</span>
+        </div>
+      </div>
+      <button id="reset" class="quiet-button" type="button" disabled>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 11a8 8 0 1 1 2 6m-2-12v6h6"/>
+        </svg>
+        Restablecer al 100 %
+      </button>
+    </section>
+    <p id="status" role="status"></p>
+    <section aria-labelledby="list-heading">
+      <h2 id="list-heading" class="eyebrow">Pestañas con audio o ajustadas</h2>
+      <p id="empty" class="muted">Buscando pestañas…</p>
+      <ul id="tabs"></ul>
+    </section>
+  </main>
+</body>
+</html>

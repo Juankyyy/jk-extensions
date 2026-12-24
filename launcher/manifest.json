@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "JK Launcher",
   "version": "0.1.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtQ5a5gM1Y78y3xNwiMXsR9780qtw9TsX+/8jSTZqwLOqX5BWWPV6hcRujrSMDVZIwcBdTJJKSalzbQi37hHeZto0xiYWYidGLuv8CSP/fYckaqpaMe2QePY7Y20YPSLJuYXab82lzhh+3Z9iMquUygVmATb954bUgPfIjWLeayvuujLpR7RMf3zG1fnyxZN2HnnTJFE1XvPCKGzTrZyMMnAAcz84PinT7676eyZJWTls98p1kJhHJhoerIUI1KNEO/bKKMLTdn+RMEjNamd0G2zjDpWxns3dhRW4cj+Z63IID5X0QMOXXl+xi/A9krQKdhdIRtAkS5RoROpPMLuJZQIDAQAB",
   "description": "Descubre y gestiona las extensiones de JK.",
   "icons": {
     "16": "icons/icon-16.png",

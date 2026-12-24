@@ -31,31 +31,31 @@ JK Launcher brings the project catalog together in one popup:
 - **Local catalog**: the launcher reads its bundled catalog without checking the network
   in the background. It does not install or update extensions automatically.
 
-> **Early development:** the catalog is currently empty, and the first standalone
-> extension has yet to be defined. JK Launcher can be tried from the source below.
+## 🧩 Extensions
+
+### <img src="assets/youtube-tweaks.png" alt="" width="32" height="32"> JK YouTube
+
+Lightweight improvements for YouTube.
+
+- Open YouTube channels on the Videos tab by default. You can still navigate back to
+  Home manually or turn this feature off in the extension's settings.
 
 ## 🚀 Getting started
 
-### 1. Get the source
+### 1. Get a package
 
-Download the repository using **Code → Download ZIP** on GitHub and extract it, or use
-an existing local copy. There are no published releases yet. The launcher is currently
-in development on `ext/launcher`; the default branch may not include its latest changes.
+Look for the Chrome ZIP for JK Launcher or JK YouTube in
+[GitHub Releases](https://github.com/Juankyyy/jk-extensions/releases). Extract the ZIP
+and keep the extracted folder for Chrome to use.
 
-### 2. Load the launcher in Chrome
+### 2. Load the extension in Chrome
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Select **Load unpacked** and choose the `launcher/` folder.
-3. Open **JK Launcher** from Chrome's extensions toolbar.
+2. Select **Load unpacked** and choose the folder containing `manifest.json`.
+3. If you installed JK Launcher, open it from Chrome's extensions toolbar.
 
-Chrome may display a permission warning when the launcher is installed or updated. The
-catalog starts empty, so there are no project extensions to download or manage yet.
-
-### 3. Install extensions separately
-
-When extensions become available, each one will have its own package and can be used
-without the launcher. Installation is manual: extract the extension's ZIP, load its
-folder through **Load unpacked**, and keep the extracted folder for Chrome to use.
+Chrome may display a permission warning when the launcher is installed or updated.
+JK YouTube works independently and can also be downloaded from the launcher catalog.
 To update, replace that folder's files with the new version and select **Reload** in
 `chrome://extensions`.
 
@@ -87,8 +87,13 @@ To update, replace that folder's files with the new version and select **Reload*
 | `spec.md` | Project scope, architecture and release workflow (Spanish) |
 
 The launcher uses Manifest V3, native HTML, CSS and JavaScript. No build step or
-dependencies are required to load it: follow the Chrome instructions above and reload
-the extension after changing its files.
+dependencies are required. In a checkout that contains the extension you want to
+try, load `launcher/` or `extensions/youtube-tweaks/` and reload the extension after
+changing its files. Before the first releases are integrated, use the `ext/launcher`
+and `ext/youtube-tweaks` branches, respectively.
+
+Run JK YouTube's automated checks with
+`node --test tests/channel-videos.test.js tests/options.test.js`.
 
 Each extension is packaged and released independently. See
 [spec.md](spec.md#distribución-y-versiones) for the verification and release workflow,

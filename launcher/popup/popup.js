@@ -55,7 +55,9 @@ function validateCatalog(data) {
         typeof entry.description !== "string" || !entry.description.trim() ||
         typeof entry.id !== "string" || !/^[a-p]{32}$/.test(entry.id) ||
         typeof entry.downloadUrl !== "string" ||
-        (entry.version !== undefined && (typeof entry.version !== "string" || !entry.version.trim()))) {
+        (entry.version !== undefined && (typeof entry.version !== "string" || !entry.version.trim())) ||
+        (entry.features !== undefined && (!Array.isArray(entry.features) ||
+          entry.features.some((feature) => typeof feature !== "string" || !feature.trim())))) {
       throw new Error("The catalog contains an invalid entry.");
     }
     const url = new URL(entry.downloadUrl);
@@ -93,6 +95,16 @@ function makeText(tag, text, className = "") {
   element.textContent = text;
   if (className) element.className = className;
   return element;
+}
+
+function makeFeatures(features, store) {
+  const container = document.createElement(store ? "div" : "details");
+  container.className = "features";
+  container.append(makeText(store ? "h4" : "summary", "Funciones"));
+  const list = document.createElement("ul");
+  features.forEach((feature) => list.append(makeText("li", feature)));
+  container.append(list);
+  return container;
 }
 
 function emptyList(element, text) {
@@ -185,6 +197,7 @@ function makeCard(entry, store = false) {
   heading.append(makeText("span", state, info && info.enabled ? "status active" : "status"));
   card.append(heading);
   if (store) card.append(makeText("p", entry.description, "description"));
+  if (store && entry.features?.length) card.append(makeFeatures(entry.features, true));
   const version = info ? info.version : entry.version;
   if (version) card.append(makeText("p", `Versión ${version}`, "description"));
   if (download) card.append(makeText("p", "ZIP descargado registrado en Chrome", "description"));
@@ -204,6 +217,7 @@ function makeCard(entry, store = false) {
     actions.append(makeButton("Cómo instalar", showInstallation));
   }
   if (actions.childElementCount) card.append(actions);
+  if (!store && entry.features?.length) card.append(makeFeatures(entry.features, false));
   return card;
 }
 

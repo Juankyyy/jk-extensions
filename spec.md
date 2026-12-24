@@ -38,7 +38,7 @@ jk-extensions/
             └── options.js
 ```
 
-Este árbol es una guía, no una plantilla que obligue a crear archivos vacíos. Cada extensión incorpora solo lo que necesita: por ejemplo, `popup/`, scripts de contenido o un service worker cuando su función lo requiera. La carpeta de la extensión es la raíz cargable en Chrome y la raíz de su ZIP; no depende de archivos situados fuera de ella. Los documentos y pruebas que no sean necesarios en el navegador quedan fuera del paquete.
+Este árbol es una guía, no una plantilla que obligue a crear archivos vacíos. Cada extensión incorpora solo lo que necesita: por ejemplo, `popup/`, scripts de contenido o un service worker cuando su función lo requiera. La carpeta de la extensión es la raíz cargable en Chrome y la raíz de su ZIP; no depende de archivos situados fuera de ella. El ZIP incluye la licencia; la documentación de desarrollo y las pruebas quedan fuera.
 
 Se emplean Manifest V3, HTML, CSS y JavaScript nativos, sin compilación ni dependencias por defecto. Los ajustes se guardan en `chrome.storage.local` y pertenecen a la extensión que los utiliza. Firefox se abordará cuando se incorpore esa plataforma, sin anticipar una estructura o compilación específicas.
 
@@ -46,7 +46,7 @@ Se emplean Manifest V3, HTML, CSS y JavaScript nativos, sin compilación ni depe
 
 Cada extensión se publica por separado en GitHub Releases. Su tag tiene el formato `<nombre>/v<versión>`, por ejemplo, `copiar-titulo/v0.1.0`. El nombre del ZIP identifica la extensión y su versión.
 
-1. Termina la extensión en su rama y prepara un ZIP con `manifest.json` en la raíz.
+1. Termina la extensión en su rama y prepara un ZIP con `manifest.json` y una copia de `LICENSE` en la raíz.
 2. Descomprime ese ZIP y carga la carpeta en Chrome. Comprueba que se instala y que funcionan la utilidad y sus ajustes. Aplica las verificaciones de ligereza de `AGENTS.md`.
 3. Integra en `main` y etiqueta el commit que corresponde al contenido verificado. Si el contenido del paquete cambia al integrar, vuelve a prepararlo y probarlo antes de etiquetar.
 4. Publica el ZIP verificado en la release del tag junto con una descripción de los cambios y las instrucciones de instalación.
@@ -78,14 +78,28 @@ El launcher es un paquete independiente en `launcher/`:
 - El acceso a **Ajustes** corresponderá a la extensión activa. Antes de cerrar la implementación, se verificará en Chrome cómo abrir desde el launcher la página indicada por `management.ExtensionInfo.optionsUrl`.
 - Los identificadores de Chrome deberán ser estables antes de publicar cada primer ZIP para que el catálogo pueda reconocer las instalaciones. Se documentará y verificará su conservación al cargar el paquete desde otra carpeta; el campo público [`key`](https://developer.chrome.com/docs/extensions/reference/manifest/key) del manifiesto permite mantener un ID coherente. No se incluirán claves privadas en el repositorio ni en los paquetes.
 
-El catálogo inicial está vacío. `catalog.json` contiene una lista de objetos con `name`, `description`, `id` de Chrome y `downloadUrl` HTTPS de GitHub; `version` es opcional. Cada ID y URL de descarga debe ser único. Añadir o modificar entradas requiere distribuir una nueva versión del launcher.
+El catálogo de la primera versión incluye JK YouTube. `catalog.json` contiene una lista de objetos con `name`, `description`, `id` de Chrome y `downloadUrl` HTTPS de GitHub; `version` y `features` son opcionales. `features` es una lista de descripciones no vacías en español. Cada ID y URL de descarga debe ser único. Añadir o modificar entradas requiere distribuir una nueva versión del launcher.
+
+Los IDs de Chrome son `djcfkocpgemefcpggkbdpdclbegblcme` para JK Launcher y `goabjegimpnbakimpppjeoggmhihclhb` para JK YouTube. Conserva las claves públicas de sus manifiestos al actualizar los paquetes.
 
 El popup organiza la información en **Inicio**, **Extensiones**, **Tienda** y **Ajustes**. El resumen y la biblioteca se limitan a las extensiones del catálogo: sin permiso o si falla una consulta, los datos correspondientes se presentan como sin comprobar, nunca como cero. La tienda ofrece descargas e instrucciones de instalación manual; no instala ni actualiza extensiones automáticamente.
+
+Cuando una entrada tenga funciones, la tienda las muestra en su ficha y la biblioteca las ofrece en un desplegable cerrado por defecto. El README principal también describe en inglés las funciones de cada extensión y señala si aún está en desarrollo; se mantienen ambas descripciones actualizadas cuando cambie su comportamiento.
 
 El permiso `downloads` es opcional y se solicita desde Ajustes. Cuando se concede, el launcher consulta el historial de Chrome para reconocer descargas completadas de las URL exactas del catálogo; el permiso da acceso al historial de descargas. La existencia de un archivo puede quedar desactualizada según Chrome. El permiso opcional puede retirarse en Ajustes. El popup consulta los datos mientras está abierto, sin scripts de contenido, service worker ni sondeo periódico.
 
 Chrome estable no proporciona al launcher una API para mostrar el consumo de CPU y memoria por extensión. La interfaz remite al administrador de tareas de Chrome en lugar de mostrar cifras estimadas.
 
-## Primera extensión
+## JK YouTube
 
-Pendiente de definir: la tarea de navegación que se quiere simplificar, los sitios donde ocurre y el comportamiento esperado.
+JK YouTube abre la pestaña **Vídeos** al entrar en la portada de un canal en `www.youtube.com`, `youtube.com` o `m.youtube.com`, tanto desde un enlace directo como al navegar dentro del sitio. Reconoce identificadores de canal `@`, `channel`, `user` y `c`. Solo redirige la URL base del canal o su pestaña `featured`, y conserva los parámetros y el fragmento de la URL. Permite volver manualmente a Inicio y respeta Atrás y Adelante.
+
+La opción **Abrir los canales en Vídeos** está activada por defecto. Se guarda en `chrome.storage.local` y se puede cambiar desde la página de opciones sin recargar las pestañas abiertas. El script escucha eventos de YouTube y Chrome y utiliza `location.replace()` para no añadir la portada redirigida al historial. Los cambios de YouTube pueden requerir revisar sus eventos. No hay dependencias, sondeo, service worker ni acceso a otros sitios.
+
+Para verificar el ZIP en Chrome:
+
+- Abre directamente la URL base y `/featured` de canales con los formatos admitidos. Comprueba que se conservan los parámetros y el fragmento.
+- Entra en un canal desde YouTube y cambia a otro. Vuelve a Inicio a mano y prueba Atrás y Adelante.
+- Abre enlaces directos a Vídeos, Shorts, En directo y otras pestañas sin que se redirijan.
+- Desactiva y activa la opción con pestañas de YouTube abiertas. Reinicia Chrome y verifica que se conserva la preferencia.
+- Repite las comprobaciones en escritorio y en `m.youtube.com`.

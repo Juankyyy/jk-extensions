@@ -25,7 +25,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px soli
 .primary { background: #465ac2; border-color: #465ac2; color: #fff; }
 .primary:hover { background: #3548a7; }
 .header { display: flex; align-items: center; gap: 10px; }
-.logo { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: #465ac2; color: #fff; font-weight: 750; }
+.logo { display: block; flex: none; width: 40px; height: 40px; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 17px; }
 h2 { font-size: 14px; }

@@ -3,8 +3,18 @@
   "name": "JK Launcher",
   "version": "0.1.0",
   "description": "Descubre y gestiona las extensiones de JK.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "action": {
     "default_title": "JK Launcher",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    },
     "default_popup": "popup/popup.html"
   },
   "optional_permissions": ["management"]

@@ -44,14 +44,15 @@ const Releases = (() => {
     }
   }
 
-  async function fetchAll(fetcher) {
+  async function fetchAll(fetcher, signal) {
     const releases = [];
     let page = 1;
     while (true) {
       const response = await fetcher(`${api}?per_page=100&page=${page}`, {
         headers: { Accept: "application/vnd.github+json" },
         cache: "no-store",
-        credentials: "omit"
+        credentials: "omit",
+        signal
       });
       if (!response.ok) throw new Error("Could not check releases.");
       const data = await response.json();

@@ -27,9 +27,9 @@ JK Launcher brings the project catalog together in one popup:
   active extension's settings when available.
 - **Store**: find download links and manual installation instructions for extensions in
   the catalog.
-- **Settings**: review permissions and optionally enable download tracking.
-- **Updates**: opening the popup checks GitHub for stable releases of the launcher and
-  catalog extensions. You can also retry the check manually. There is no background
+- **Settings**: choose whether to check for updates when opening the launcher.
+- **Updates**: by default, opening the popup checks GitHub for stable releases of the launcher and
+  catalog extensions. You can disable this in Settings or check manually. There is no background
   polling, and installations and updates remain manual.
 
 ## 🧩 Extensions
@@ -67,7 +67,7 @@ To update, replace that folder's files with the new version and select **Reload*
   when you choose. If the query fails, their state is shown as unchecked rather than
   assumed.
 - **Downloads (`downloads`)** is optional and can be granted or removed in the launcher's
-  **Ajustes** tab. It gives access to Chrome's download history; the launcher searches
+  **Tienda** tab. It gives access to Chrome's download history; the launcher searches
   for completed downloads matching catalog or latest release URLs. It does not scan folders, and Chrome's
   information about whether a downloaded file still exists may be out of date.
 - Each extension's settings belong to that extension and are stored locally. The
@@ -75,6 +75,7 @@ To update, replace that folder's files with the new version and select **Reload*
   worker or periodic background polling.
 - **GitHub API access** is used while the popup is open to check public releases.
   If the check fails, the store still offers its bundled catalog link, which may be old.
+- **Storage (`storage`)** keeps the launcher's automatic update-check preference locally.
 
 ## 🛠️ For developers
 
@@ -97,7 +98,8 @@ and `ext/youtube-tweaks` branches, respectively.
 
 Run JK YouTube's automated checks with
 `node --test tests/channel-videos.test.js tests/options.test.js`.
-Run the launcher's release checks with `node --test tests/releases.test.js`.
+Run the launcher's checks with
+`node --test tests/releases.test.js tests/popup-preferences.test.js`.
 
 Each extension is packaged and released independently. See
 [spec.md](spec.md#distribución-y-versiones) for the verification and release workflow,

@@ -5,6 +5,10 @@ const message = document.querySelector("#message");
 const retryButton = document.querySelector("#retry");
 const downloadsButton = document.querySelector("#downloads-button");
 const checkUpdatesButton = document.querySelector("#check-updates");
+const autoUpdatesInput = document.querySelector("#auto-updates");
+const downloadsDialog = document.querySelector("#downloads-dialog");
+const downloadsAllow = document.querySelector("#downloads-allow");
+const downloadsDismiss = document.querySelector("#downloads-dismiss");
 
 let entries = [];
 let catalogLoaded = false;
@@ -16,6 +20,8 @@ let installed = new Map();
 let downloaded = new Map();
 let updates = new Map();
 let checkingUpdates = false;
+let updateController = null;
+let autoUpdates = null;
 
 function notify(text = "") {
   message.textContent = text;
@@ -150,18 +156,24 @@ async function refreshDownloads() {
 async function checkUpdates() {
   if (checkingUpdates) return;
   checkingUpdates = true;
+  const controller = new AbortController();
+  updateController = controller;
   updates = new Map();
   render();
   try {
-    const releases = await Releases.fetchAll(fetch);
+    const releases = await Releases.fetchAll(fetch, controller.signal);
+    if (controller.signal.aborted) return;
     for (const name of ["launcher", ...entries.map((entry) => entry.releaseName)]) {
       updates.set(name, Releases.select(releases, name));
     }
   } catch {
+    if (controller.signal.aborted) return;
     for (const name of ["launcher", ...entries.map((entry) => entry.releaseName)]) {
       updates.set(name, { state: "error" });
     }
   }
+  if (updateController !== controller) return;
+  updateController = null;
   checkingUpdates = false;
   try {
     await refreshDownloads();
@@ -173,7 +185,8 @@ async function checkUpdates() {
 
 function updateDescription(result, currentVersion) {
   if (checkingUpdates) return "Comprobando actualizaciones…";
-  if (!result || result.state === "error") return "No se pudo comprobar la versión publicada.";
+  if (!result) return "Actualizaciones sin comprobar.";
+  if (result.state === "error") return "No se pudo comprobar la versión publicada.";
   if (result.state === "unpublished") return "No hay ninguna release estable publicada.";
   if (!currentVersion) return `Última versión publicada: ${result.version}`;
   const comparison = Releases.compareVersions(result.version, currentVersion);
@@ -319,19 +332,17 @@ function render() {
     : "No se encontraron resultados entre los datos consultados.");
   else libraryEntries.forEach((entry) => library.append(makeCard(entry)));
   if (entries.length && !managementKnown) library.append(makeText("p", "Instalaciones sin comprobar. Vuelve a abrir el launcher para intentarlo de nuevo.", "muted"));
-  if (entries.length && !downloadsKnown) library.append(makeText("p", "Descargas sin comprobar. Revisa el seguimiento de descargas en Ajustes.", "muted"));
+  if (entries.length && !downloadsKnown) library.append(makeText("p", hasDownloads === false
+    ? "Seguimiento de descargas desactivado. Puedes activarlo en Tienda."
+    : "Descargas sin comprobar. Revisa el seguimiento de descargas en Tienda.", "muted"));
 
   const store = document.querySelector("#store-list");
   store.replaceChildren();
   if (!catalogLoaded) emptyList(store, "No se pudo cargar el catálogo.");
   else if (!entries.length) emptyList(store, "Aún no hay extensiones disponibles.");
   else entries.forEach((entry) => store.append(makeCard(entry, true)));
-  document.querySelector("#management-status").textContent = hasManagement === null
-    ? "Sin comprobar" : hasManagement ? "Necesario" : "No disponible";
-  document.querySelector("#downloads-status").textContent = hasDownloads === null
-    ? "Sin comprobar" : hasDownloads ? "Habilitado" : "Deshabilitado";
   downloadsButton.textContent = hasDownloads === null ? "Comprobar permiso"
-    : hasDownloads ? "Quitar permiso" : "Conceder permiso";
+    : hasDownloads ? "Desactivar seguimiento de descargas" : "Activar seguimiento de descargas";
 }
 
 async function changeDownloadsPermission(button) {
@@ -359,12 +370,58 @@ async function changeDownloadsPermission(button) {
   }
 }
 
-downloadsButton.addEventListener("click", () => changeDownloadsPermission(downloadsButton));
+downloadsButton.addEventListener("click", () => {
+  if (hasDownloads === false) {
+    downloadsDialog.showModal();
+  } else {
+    changeDownloadsPermission(downloadsButton);
+  }
+});
+downloadsAllow.addEventListener("click", () => {
+  downloadsDialog.close();
+  changeDownloadsPermission(downloadsButton);
+});
+downloadsDismiss.addEventListener("click", () => downloadsDialog.close());
 checkUpdatesButton.addEventListener("click", checkUpdates);
+
+async function loadPreferences() {
+  try {
+    const result = await chrome.storage.local.get({ autoUpdates: true });
+    autoUpdates = result.autoUpdates !== false;
+    autoUpdatesInput.checked = autoUpdates;
+    autoUpdatesInput.disabled = false;
+  } catch {
+    autoUpdates = null;
+    notify("No se pudieron cargar los ajustes. Vuelve a abrir el launcher.");
+  }
+}
+
+autoUpdatesInput.addEventListener("change", async () => {
+  const previous = autoUpdates;
+  const next = autoUpdatesInput.checked;
+  autoUpdatesInput.disabled = true;
+  notify();
+  try {
+    await chrome.storage.local.set({ autoUpdates: next });
+    autoUpdates = next;
+    if (!next) {
+      updateController?.abort();
+      updateController = null;
+      checkingUpdates = false;
+      updates = new Map();
+      render();
+    }
+  } catch {
+    autoUpdatesInput.checked = previous;
+    notify("No se pudo guardar el ajuste de actualizaciones.");
+  } finally {
+    autoUpdatesInput.disabled = false;
+  }
+});
 
 async function load() {
   retryButton.hidden = true;
-  notify();
+  if (autoUpdates !== null) notify();
   try {
     const response = await fetch(chrome.runtime.getURL("catalog.json"));
     if (!response.ok) throw new Error("Could not load the catalog.");
@@ -378,8 +435,8 @@ async function load() {
   }
   await refreshData();
   render();
-  checkUpdates();
+  if (autoUpdates === true) checkUpdates();
 }
 
 retryButton.addEventListener("click", load);
-load();
+loadPreferences().then(load);

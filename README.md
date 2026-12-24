@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/jkextensions-banner.png" alt="JK Extensions">
+  <img src="assets/jkextensions-banner.jpg" alt="JK Extensions">
 </p>
 
 <p align="center"><strong>Lightweight browser extensions for everyday tasks.</strong></p>

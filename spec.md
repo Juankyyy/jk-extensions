@@ -44,25 +44,28 @@ Se emplean Manifest V3, HTML, CSS y JavaScript nativos, sin compilación ni depe
 
 ## Distribución y versiones
 
-Cada extensión se publica por separado en GitHub Releases. Su tag tiene el formato `<nombre>/v<versión>`, por ejemplo, `copiar-titulo/v0.1.0`. El nombre del ZIP identifica la extensión y su versión.
+Cada publicación tiene una única release de GitHub con un tag del proyecto en formato `v<versión>`, por ejemplo, `v0.1.0`. Puede incluir el launcher, una o varias extensiones, o cualquier combinación de ellos. Solo incluye los paquetes que se publican por primera vez o se actualizan en esa ocasión.
 
-1. Termina la extensión en su rama y prepara un ZIP con `manifest.json` y una copia de `LICENSE` en la raíz.
-2. Descomprime ese ZIP y carga la carpeta en Chrome. Comprueba que se instala y que funcionan la utilidad y sus ajustes. Aplica las verificaciones de ligereza de `AGENTS.md`.
-3. Integra en `main` y etiqueta el commit que corresponde al contenido verificado. Si el contenido del paquete cambia al integrar, vuelve a prepararlo y probarlo antes de etiquetar.
-4. Publica el ZIP verificado en la release del tag junto con una descripción de los cambios y las instrucciones de instalación.
+El launcher y cada extensión mantienen su propia versión en `manifest.json`, independiente de la versión de la release. Cada ZIP se instala por separado y su nombre identifica el componente, su versión y el navegador. Los paquetes que no cambian conservan su versión y sus descargas anteriores.
+
+Por ejemplo, `jk-extensions v0.1.0` puede incluir JK Launcher `0.1.0` y JK YouTube `0.1.0`; `jk-extensions v0.1.1`, solo JK Launcher `0.1.1`; y `jk-extensions v0.1.2`, solo JK YouTube `0.1.1`. En este último caso, el ZIP para Chrome se llama `youtube-tweaks-0.1.1-chrome.zip`.
+
+1. Termina en sus ramas los componentes que se van a publicar y prepara cada ZIP con `manifest.json` y una copia de `LICENSE` en la raíz.
+2. Descomprime cada ZIP y carga la carpeta en Chrome. Comprueba que se instala y que funcionan la utilidad y sus ajustes. Aplica las verificaciones de ligereza de `AGENTS.md`.
+3. Integra en `main` y etiqueta el commit que contiene todos los paquetes verificados. Si un paquete cambia al integrar, vuelve a prepararlo y probarlo antes de etiquetar.
+4. Publica una sola release para ese tag, con todos los ZIP verificados como adjuntos. Comprueba sus enlaces directos después de publicar.
 
 En las primeras versiones, la instalación es manual: descarga y descomprime el ZIP, activa **Modo desarrollador** en `chrome://extensions` y elige **Cargar descomprimida** para seleccionar la carpeta con `manifest.json`. Para actualizar, reemplaza los archivos de esa carpeta con los de la nueva versión y pulsa **Recargar** en `chrome://extensions`.
 
 ### Notas y descargas de la release
 
-Las notas se escriben en inglés y se inspiran en la [release v0.5.0 de Auto Queue](https://github.com/Juankyyy/auto-queue/releases/tag/v0.5.0): comienzan con un resumen breve y usan encabezados con emojis y listas claras que expliquen los cambios para el usuario. Incluye solo las secciones que aporten información en esa versión, como **✨ What's New**, **🛠️ Fixes**, **🪶 Lightweight** y **🚀 Installation**. Las cifras de tamaño o rendimiento deben estar medidas.
+Las notas se escriben en inglés y se inspiran en la [release v0.5.0 de Auto Queue](https://github.com/Juankyyy/auto-queue/releases/tag/v0.5.0). Empiezan con un resumen breve y tienen una sección por cada componente que se publica o actualiza, con su nombre y versión. Dentro de cada sección, usa encabezados como **✨ What's New**, **🛠️ Fixes** o **🪶 Lightweight** según corresponda. Las instrucciones de **🚀 Installation** pueden compartirse si son las mismas para todos los paquetes. Las cifras de tamaño o rendimiento deben estar medidas.
 
-La sección **📦 Downloads** facilita la descarga independiente de cada extensión disponible:
+La sección **📦 Downloads** lista únicamente los ZIP adjuntos a esa release:
 
 - Muestra una tabla por navegador, con columnas **File**, **Size** y **Description**. Usa el tamaño real y enlaza cada nombre de archivo directamente al ZIP correspondiente.
 - Mientras solo se publique para Chrome, muestra únicamente su tabla. Cuando haya paquetes para Firefox, presenta su tabla por separado de la de Chrome e incluye solo los paquetes disponibles para cada navegador.
-- Cuando exista el launcher, aparece primero en la tabla de cada navegador para el que esté disponible.
-- Una release de una extensión adjunta únicamente su ZIP verificado; las filas de otras extensiones o del launcher enlazan a sus ZIP ya publicados, usando versiones concretas. Así se mantiene una release independiente por extensión sin duplicar los archivos.
+- Si se incluye el launcher, aparece primero en la tabla de cada navegador para el que se publique.
 
 ## Launcher opcional
 
@@ -72,7 +75,7 @@ En Chrome, el launcher requiere el permiso `management` para activar o desactiva
 
 El launcher es un paquete independiente en `launcher/`:
 
-- Un catálogo local incluirá, para cada extensión, su nombre, descripción, identificador de Chrome y enlace a la descarga publicada. Se mostrará sin consultar la red en segundo plano.
+- Un catálogo local incluirá, para cada extensión, su nombre, descripción, identificador de Chrome y enlace directo al ZIP de una release concreta. Se mostrará sin consultar la red en segundo plano. Mantén disponibles las URL que usan los launchers ya publicados, aunque esos ZIP se incluyan también en una release unificada.
 - El permiso `management` se declara como obligatorio. Chrome puede mostrar un aviso al instalar o actualizar; el launcher no puede concederse permisos en silencio. Si falla la consulta, el catálogo seguirá disponible, pero no se afirmará que las extensiones estén instaladas o ausentes.
 - Con permiso, se consultarán los identificadores del catálogo para mostrar las extensiones activas, desactivadas o no instaladas. La activación y desactivación se iniciarán mediante una acción del usuario y se contemplarán los errores o confirmaciones del navegador.
 - El acceso a **Ajustes** corresponderá a la extensión activa. Antes de cerrar la implementación, se verificará en Chrome cómo abrir desde el launcher la página indicada por `management.ExtensionInfo.optionsUrl`.

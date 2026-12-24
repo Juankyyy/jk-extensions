@@ -93,7 +93,8 @@ reload the extension after changing its files.
 Run JK YouTube's automated checks with
 `node --test tests/channel-videos.test.js tests/options.test.js`.
 
-Each extension is packaged and released independently. See
+Each extension has its own version and ZIP. A GitHub release groups only the
+packages published or updated together. See
 [spec.md](spec.md#distribución-y-versiones) for the verification and release workflow,
 and [AGENTS.md](AGENTS.md) for project conventions.
 

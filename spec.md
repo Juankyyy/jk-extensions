@@ -61,14 +61,14 @@ En las primeras versiones, la instalación es manual: descarga y descomprime el 
 
 ### Notas y descargas de la release
 
-Las notas se escriben en inglés y se inspiran en la [release v0.5.0 de Auto Queue](https://github.com/Juankyyy/auto-queue/releases/tag/v0.5.0). Empiezan con un resumen breve y tienen una sección por cada componente que se publica o actualiza, con su nombre y versión. Dentro de cada sección, usa encabezados como **✨ What's New**, **🛠️ Fixes** o **🪶 Lightweight** según corresponda. Las instrucciones de **🚀 Installation** pueden compartirse si son las mismas para todos los paquetes. Las cifras de tamaño o rendimiento deben estar medidas.
+Las notas se escriben en inglés y se inspiran en la [release v0.5.1 de Auto Queue](https://github.com/Juankyyy/auto-queue/releases/tag/v0.5.1). Empiezan con un resumen breve y tienen una sección por cada componente que se publica o actualiza, con su nombre y versión. Dentro de cada sección, usa encabezados como **✨ What's New**, **🛠️ Fixes** o **🪶 Lightweight** según corresponda. Las instrucciones de **🚀 Installation** pueden compartirse si son las mismas para todos los paquetes. Las cifras de tamaño o rendimiento deben estar medidas. Escribe cada párrafo y cada elemento de lista en una sola línea Markdown, sin saltos manuales dentro del texto, para que GitHub lo ajuste al ancho disponible. Conserva la alineación normal de GitHub, sin centrar ni justificar el contenido.
 
 A la izquierda del nombre de cada componente, muestra su icono oficial de 32 × 32 px a 20 × 20 px. Enlaza el PNG del tag de la release para que el icono se conserve en publicaciones anteriores.
 
-La sección **📦 Downloads** lista únicamente los ZIP adjuntos a esa release:
+La sección **📦 Downloads** lista la última versión publicada de JK Launcher y de cada extensión disponible para cada navegador, aunque algún componente no se haya actualizado en esa release. Los componentes aún no publicados no aparecen.
 
-- Agrupa las descargas por navegador. Dentro de cada grupo, presenta primero una tabla exclusiva para **JK Launcher — Recommended** si se incluye su ZIP, seguida de una tabla **Individual extensions** si se incluyen extensiones. Ordena las extensiones alfabéticamente por su nombre visible.
-- Usa las columnas **File**, **Size** y **Description** en ambas tablas. Muestra el tamaño real y enlaza cada nombre de archivo directamente al ZIP correspondiente. Omite los grupos y las tablas sin paquetes adjuntos.
+- Agrupa las descargas por navegador. Dentro de cada grupo, presenta primero una tabla exclusiva para **JK Launcher — Recommended** si existe su ZIP publicado, seguida de una tabla **Individual extensions** si hay extensiones publicadas para ese navegador. Ordena las extensiones alfabéticamente por su nombre visible.
+- Usa las columnas **File**, **Size** y **Description** en ambas tablas. Muestra el tamaño real y enlaza cada nombre directamente al ZIP de su última versión publicada. Para los componentes no actualizados, enlaza a sus ZIP de releases anteriores sin adjuntarlos de nuevo. Omite los grupos y las tablas sin descargas publicadas.
 
 ## JK Launcher recomendado
 

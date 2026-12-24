@@ -19,5 +19,6 @@
     "default_popup": "popup/popup.html"
   },
   "permissions": ["management"],
+  "host_permissions": ["https://api.github.com/"],
   "optional_permissions": ["downloads"]
 }

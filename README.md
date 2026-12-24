@@ -28,8 +28,9 @@ JK Launcher brings the project catalog together in one popup:
 - **Store**: find download links and manual installation instructions for extensions in
   the catalog.
 - **Settings**: review permissions and optionally enable download tracking.
-- **Local catalog**: the launcher reads its bundled catalog without checking the network
-  in the background. It does not install or update extensions automatically.
+- **Updates**: opening the popup checks GitHub for stable releases of the launcher and
+  catalog extensions. You can also retry the check manually. There is no background
+  polling, and installations and updates remain manual.
 
 ## 🧩 Extensions
 
@@ -67,11 +68,13 @@ To update, replace that folder's files with the new version and select **Reload*
   assumed.
 - **Downloads (`downloads`)** is optional and can be granted or removed in the launcher's
   **Ajustes** tab. It gives access to Chrome's download history; the launcher searches
-  for completed downloads matching catalog URLs. It does not scan folders, and Chrome's
+  for completed downloads matching catalog or latest release URLs. It does not scan folders, and Chrome's
   information about whether a downloaded file still exists may be out of date.
 - Each extension's settings belong to that extension and are stored locally. The
   launcher reads its data while its popup is open; it has no content scripts, service
   worker or periodic background polling.
+- **GitHub API access** is used while the popup is open to check public releases.
+  If the check fails, the store still offers its bundled catalog link, which may be old.
 
 ## 🛠️ For developers
 
@@ -94,10 +97,13 @@ and `ext/youtube-tweaks` branches, respectively.
 
 Run JK YouTube's automated checks with
 `node --test tests/channel-videos.test.js tests/options.test.js`.
+Run the launcher's release checks with `node --test tests/releases.test.js`.
 
 Each extension is packaged and released independently. See
 [spec.md](spec.md#distribución-y-versiones) for the verification and release workflow,
 and [AGENTS.md](AGENTS.md) for project conventions.
+The launcher checks tags named `<component>/v<version>` and assets named
+`<component>-<version>-chrome.zip`; its own component name is `launcher`.
 
 </details>
 

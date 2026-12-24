@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JK Launcher</title>
   <link rel="stylesheet" href="popup.css">
+  <script src="releases.js" defer></script>
   <script src="popup.js" defer></script>
 </head>
 <body>
@@ -24,6 +25,8 @@
     <section id="home" role="tabpanel" aria-labelledby="tab-home">
       <h2>Resumen</h2>
       <p class="muted">Extensiones de este proyecto</p>
+      <div id="launcher-update" class="notice" aria-live="polite"></div>
+      <div class="actions"><button id="check-updates" type="button">Comprobar actualizaciones</button></div>
       <div class="stats">
         <div class="stat"><span>Disponibles para descargar</span><strong id="available-count">—</strong></div>
         <div class="stat"><span>Instaladas</span><strong id="installed-count">—</strong></div>
@@ -63,7 +66,7 @@
         </div>
         <div class="card">
           <div class="section-heading"><h3>Seguimiento de descargas</h3><span id="downloads-status" class="status"></span></div>
-          <p class="description">Consulta el historial de descargas de Chrome para reconocer los ZIP del catálogo. El permiso da acceso al historial de descargas.</p>
+          <p class="description">Consulta el historial de descargas de Chrome para reconocer los ZIP de la versión publicada o del catálogo. El permiso da acceso al historial de descargas.</p>
           <div class="actions"><button id="downloads-button" type="button"></button></div>
         </div>
       </div>

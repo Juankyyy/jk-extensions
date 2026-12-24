@@ -61,6 +61,8 @@ En las primeras versiones, la instalación es manual: descarga y descomprime el 
 
 Las notas se escriben en inglés y se inspiran en la [release v0.5.0 de Auto Queue](https://github.com/Juankyyy/auto-queue/releases/tag/v0.5.0). Empiezan con un resumen breve y tienen una sección por cada componente que se publica o actualiza, con su nombre y versión. Dentro de cada sección, usa encabezados como **✨ What's New**, **🛠️ Fixes** o **🪶 Lightweight** según corresponda. Las instrucciones de **🚀 Installation** pueden compartirse si son las mismas para todos los paquetes. Las cifras de tamaño o rendimiento deben estar medidas.
 
+A la izquierda del nombre de cada componente, muestra su icono oficial de 32 × 32 px a 20 × 20 px. Enlaza el PNG del tag de la release para que el icono se conserve en publicaciones anteriores.
+
 La sección **📦 Downloads** lista únicamente los ZIP adjuntos a esa release:
 
 - Muestra una tabla por navegador, con columnas **File**, **Size** y **Description**. Usa el tamaño real y enlaza cada nombre de archivo directamente al ZIP correspondiente.

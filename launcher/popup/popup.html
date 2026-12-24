@@ -10,32 +10,64 @@
 <body>
   <header class="header">
     <img class="logo" src="../icons/icon-128.png" alt="" width="40" height="40">
-    <div>
-      <h1>JK Launcher</h1>
-      <p class="muted">Extensiones del proyecto</p>
-    </div>
+    <div><h1>JK Launcher</h1><p class="muted">Extensiones del proyecto</p></div>
   </header>
-
+  <nav class="tabs" role="tablist" aria-label="Secciones">
+    <button id="tab-home" role="tab" aria-controls="home" aria-selected="true" type="button">Inicio</button>
+    <button id="tab-library" role="tab" aria-controls="library" aria-selected="false" tabindex="-1" type="button">Extensiones</button>
+    <button id="tab-store" role="tab" aria-controls="store" aria-selected="false" tabindex="-1" type="button">Tienda</button>
+    <button id="tab-settings" role="tab" aria-controls="settings" aria-selected="false" tabindex="-1" type="button">Ajustes</button>
+  </nav>
   <main>
     <div id="message" role="status" aria-live="polite"></div>
-    <section id="management" hidden aria-label="Gestión de extensiones">
-      <p id="management-description" class="muted"></p>
-      <button id="management-button" type="button"></button>
-    </section>
-    <section id="catalog" aria-label="Catálogo de extensiones"></section>
     <button id="retry" type="button" hidden>Reintentar</button>
+    <section id="home" role="tabpanel" aria-labelledby="tab-home">
+      <h2>Resumen</h2>
+      <p class="muted">Extensiones de este proyecto</p>
+      <div class="stats">
+        <div class="stat"><span>Disponibles para descargar</span><strong id="available-count">—</strong></div>
+        <div class="stat"><span>Instaladas</span><strong id="installed-count">—</strong></div>
+        <div class="stat"><span>Activas</span><strong id="active-count">—</strong></div>
+        <div class="stat"><span>Desactivadas</span><strong id="disabled-count">—</strong></div>
+      </div>
+      <div class="section-heading"><h3>Instaladas</h3><button class="text-button" type="button" data-go="library">Ver extensiones</button></div>
+      <div id="home-installed" class="list"></div>
+      <div class="notice"><h3>Uso de recursos</h3><p>Chrome no permite consultar aquí la CPU y la memoria de cada extensión. En Windows, abre el administrador de tareas de Chrome con <strong>Mayús + Esc</strong> para consultarlas.</p></div>
+    </section>
+    <section id="library" role="tabpanel" aria-labelledby="tab-library" hidden>
+      <div class="section-heading"><h2>Mis extensiones</h2><button class="primary" type="button" data-go="store">Explorar tienda</button></div>
+      <p class="muted intro">Instalaciones y descargas reconocidas del catálogo.</p>
+      <div id="library-list" class="list"></div>
+    </section>
+    <section id="store" role="tabpanel" aria-labelledby="tab-store" hidden>
+      <h2>Tienda del proyecto</h2>
+      <p class="muted intro">Descubre y descarga las extensiones disponibles.</p>
+      <div id="store-list" class="list"></div>
+      <details id="installation">
+        <summary>Cómo instalar</summary>
+        <ol>
+          <li>Descarga y descomprime el ZIP de la extensión.</li>
+          <li>Abre <strong>chrome://extensions</strong> y activa el modo desarrollador.</li>
+          <li>Selecciona <strong>Cargar descomprimida</strong> y elige la carpeta descomprimida.</li>
+        </ol>
+        <p>Para actualizar, sustituye los archivos y pulsa <strong>Recargar</strong> en Chrome.</p>
+      </details>
+    </section>
+    <section id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+      <h2>Ajustes del launcher</h2>
+      <p class="muted intro">Decide qué datos puede consultar el launcher.</p>
+      <div class="list">
+        <div class="card">
+          <div class="section-heading"><h3>Gestión de extensiones</h3><span id="management-status" class="status"></span></div>
+          <p class="description">Permiso necesario para consultar las extensiones instaladas y permitir activarlas o desactivarlas.</p>
+        </div>
+        <div class="card">
+          <div class="section-heading"><h3>Seguimiento de descargas</h3><span id="downloads-status" class="status"></span></div>
+          <p class="description">Consulta el historial de descargas de Chrome para reconocer los ZIP del catálogo. El permiso da acceso al historial de descargas.</p>
+          <div class="actions"><button id="downloads-button" type="button"></button></div>
+        </div>
+      </div>
+    </section>
   </main>
-
-  <footer>
-    <details>
-      <summary>Cómo instalar</summary>
-      <ol>
-        <li>Descarga y descomprime el ZIP de la extensión.</li>
-        <li>Abre <strong>chrome://extensions</strong> y activa el modo desarrollador.</li>
-        <li>Selecciona <strong>Cargar descomprimida</strong> y elige la carpeta descomprimida.</li>
-      </ol>
-      <p>Para actualizar, sustituye los archivos y pulsa <strong>Recargar</strong> en Chrome.</p>
-    </details>
-  </footer>
 </body>
 </html>

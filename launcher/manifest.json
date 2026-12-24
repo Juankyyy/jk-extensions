@@ -17,5 +17,6 @@
     },
     "default_popup": "popup/popup.html"
   },
-  "optional_permissions": ["management"]
+  "permissions": ["management"],
+  "optional_permissions": ["downloads"]
 }

@@ -68,17 +68,23 @@ La sección **📦 Downloads** facilita la descarga independiente de cada extens
 
 El launcher ofrece un punto central para consultar el catálogo del proyecto y gestionar sus extensiones. Se instala y funciona de forma independiente; las preferencias de cada utilidad siguen guardándose en la extensión que las utiliza.
 
-En Chrome, el launcher podrá solicitar el permiso `management` para activar o desactivar las extensiones instaladas del proyecto. En Firefox, [`management.setEnabled()`](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/management/setEnabled) solo permite cambiar el estado de los temas. Si se incorpora Firefox, el launcher podrá ofrecer el catálogo y el acceso a los ajustes y dejar la activación en el gestor del navegador.
+En Chrome, el launcher requiere el permiso `management` para activar o desactivar las extensiones instaladas del proyecto. En Firefox, [`management.setEnabled()`](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/management/setEnabled) solo permite cambiar el estado de los temas. Si se incorpora Firefox, el launcher podrá ofrecer el catálogo y el acceso a los ajustes y dejar la activación en el gestor del navegador.
 
 El launcher es un paquete independiente en `launcher/`:
 
 - Un catálogo local incluirá, para cada extensión, su nombre, descripción, identificador de Chrome y enlace a la descarga publicada. Se mostrará sin consultar la red en segundo plano.
-- El permiso `management` se declarará como opcional y se solicitará mediante una acción explícita del usuario. Sin él, el catálogo seguirá disponible, pero no se afirmará que las extensiones estén instaladas o ausentes.
+- El permiso `management` se declara como obligatorio. Chrome puede mostrar un aviso al instalar o actualizar; el launcher no puede concederse permisos en silencio. Si falla la consulta, el catálogo seguirá disponible, pero no se afirmará que las extensiones estén instaladas o ausentes.
 - Con permiso, se consultarán los identificadores del catálogo para mostrar las extensiones activas, desactivadas o no instaladas. La activación y desactivación se iniciarán mediante una acción del usuario y se contemplarán los errores o confirmaciones del navegador.
 - El acceso a **Ajustes** corresponderá a la extensión activa. Antes de cerrar la implementación, se verificará en Chrome cómo abrir desde el launcher la página indicada por `management.ExtensionInfo.optionsUrl`.
 - Los identificadores de Chrome deberán ser estables antes de publicar cada primer ZIP para que el catálogo pueda reconocer las instalaciones. Se documentará y verificará su conservación al cargar el paquete desde otra carpeta; el campo público [`key`](https://developer.chrome.com/docs/extensions/reference/manifest/key) del manifiesto permite mantener un ID coherente. No se incluirán claves privadas en el repositorio ni en los paquetes.
 
-El catálogo inicial está vacío. `catalog.json` contiene una lista de objetos con `name`, `description`, `id` de Chrome y `downloadUrl` HTTPS de GitHub. Añadir o modificar entradas requiere distribuir una nueva versión del launcher. El popup muestra las entradas en orden alfabético y ofrece instrucciones de instalación manual; no instala ni actualiza extensiones automáticamente. Solo solicita el permiso de gestión cuando el usuario pulsa el botón correspondiente y el catálogo contiene entradas. No usa scripts de contenido ni service worker.
+El catálogo inicial está vacío. `catalog.json` contiene una lista de objetos con `name`, `description`, `id` de Chrome y `downloadUrl` HTTPS de GitHub; `version` es opcional. Cada ID y URL de descarga debe ser único. Añadir o modificar entradas requiere distribuir una nueva versión del launcher.
+
+El popup organiza la información en **Inicio**, **Extensiones**, **Tienda** y **Ajustes**. El resumen y la biblioteca se limitan a las extensiones del catálogo: sin permiso o si falla una consulta, los datos correspondientes se presentan como sin comprobar, nunca como cero. La tienda ofrece descargas e instrucciones de instalación manual; no instala ni actualiza extensiones automáticamente.
+
+El permiso `downloads` es opcional y se solicita desde Ajustes. Cuando se concede, el launcher consulta el historial de Chrome para reconocer descargas completadas de las URL exactas del catálogo; el permiso da acceso al historial de descargas. La existencia de un archivo puede quedar desactualizada según Chrome. El permiso opcional puede retirarse en Ajustes. El popup consulta los datos mientras está abierto, sin scripts de contenido, service worker ni sondeo periódico.
+
+Chrome estable no proporciona al launcher una API para mostrar el consumo de CPU y memoria por extensión. La interfaz remite al administrador de tareas de Chrome en lugar de mostrar cifras estimadas.
 
 ## Primera extensión
 

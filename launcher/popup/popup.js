@@ -1,37 +1,71 @@
 "use strict";
 
-const catalogElement = document.querySelector("#catalog");
-const managementElement = document.querySelector("#management");
-const managementDescription = document.querySelector("#management-description");
-const managementButton = document.querySelector("#management-button");
+const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
 const message = document.querySelector("#message");
 const retryButton = document.querySelector("#retry");
+const downloadsButton = document.querySelector("#downloads-button");
 
 let entries = [];
-let hasManagement = false;
+let catalogLoaded = false;
+let hasManagement = null;
+let hasDownloads = null;
+let managementKnown = false;
+let downloadsKnown = false;
 let installed = new Map();
+let downloaded = new Map();
 
 function notify(text = "") {
   message.textContent = text;
 }
 
+function selectTab(name, focus = false) {
+  for (const tab of tabs) {
+    const selected = tab.getAttribute("aria-controls") === name;
+    tab.setAttribute("aria-selected", String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = !selected;
+    if (selected && focus) tab.focus();
+  }
+}
+
+tabs.forEach((tab, index) => {
+  tab.addEventListener("click", () => selectTab(tab.getAttribute("aria-controls")));
+  tab.addEventListener("keydown", (event) => {
+    const next = {
+      ArrowLeft: (index + tabs.length - 1) % tabs.length,
+      ArrowRight: (index + 1) % tabs.length,
+      Home: 0,
+      End: tabs.length - 1
+    }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    selectTab(tabs[next].getAttribute("aria-controls"), true);
+  });
+});
+document.querySelectorAll("[data-go]").forEach((button) => {
+  button.addEventListener("click", () => selectTab(button.dataset.go, true));
+});
+
 function validateCatalog(data) {
   if (!Array.isArray(data)) throw new Error("The catalog must be an array.");
   const ids = new Set();
+  const urls = new Set();
   return data.map((entry) => {
     if (!entry || typeof entry.name !== "string" || !entry.name.trim() ||
         typeof entry.description !== "string" || !entry.description.trim() ||
         typeof entry.id !== "string" || !/^[a-p]{32}$/.test(entry.id) ||
-        typeof entry.downloadUrl !== "string") {
+        typeof entry.downloadUrl !== "string" ||
+        (entry.version !== undefined && (typeof entry.version !== "string" || !entry.version.trim()))) {
       throw new Error("The catalog contains an invalid entry.");
     }
     const url = new URL(entry.downloadUrl);
     if (url.protocol !== "https:" || url.hostname !== "github.com" ||
-        url.username || url.password || ids.has(entry.id)) {
-      throw new Error("The catalog contains an invalid URL or identifier.");
+        url.username || url.password || ids.has(entry.id) || urls.has(url.href)) {
+      throw new Error("The catalog contains an invalid or duplicate URL or identifier.");
     }
     ids.add(entry.id);
-    return entry;
+    urls.add(url.href);
+    return { ...entry, downloadUrl: url.href };
   }).sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 
@@ -54,43 +88,74 @@ function makeDownload(entry) {
   return link;
 }
 
-async function refreshInstalled() {
-  hasManagement = await chrome.permissions.contains({ permissions: ["management"] });
+function makeText(tag, text, className = "") {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function emptyList(element, text) {
+  element.replaceChildren(makeText("div", text, "empty"));
+}
+
+async function refreshManagement() {
   installed = new Map();
-  if (hasManagement) {
-    const extensions = await chrome.management.getAll();
-    installed = new Map(extensions.map((extension) => [extension.id, extension]));
+  managementKnown = false;
+  hasManagement = null;
+  hasManagement = await chrome.permissions.contains({ permissions: ["management"] });
+  if (!hasManagement) return;
+  const all = await chrome.management.getAll();
+  installed = new Map(all.map((extension) => [extension.id, extension]));
+  managementKnown = true;
+}
+
+async function refreshDownloads() {
+  downloaded = new Map();
+  downloadsKnown = false;
+  hasDownloads = null;
+  hasDownloads = await chrome.permissions.contains({ permissions: ["downloads"] });
+  if (!hasDownloads) return;
+  const results = await Promise.all(entries.map(async (entry) => {
+    const matches = await chrome.downloads.search({
+      url: entry.downloadUrl, state: "complete", orderBy: ["-startTime"]
+    });
+    return [entry.id, matches.find((item) => item.exists)];
+  }));
+  downloaded = new Map(results.filter(([, item]) => item));
+  downloadsKnown = true;
+}
+
+async function refreshData() {
+  const results = await Promise.allSettled([refreshManagement(), refreshDownloads()]);
+  if (results.some((result) => result.status === "rejected") && !message.textContent) {
+    notify("No se pudieron consultar todos los datos. Vuelve a intentarlo.");
   }
 }
 
-async function setEnabled(entry, enabled, actions) {
-  const controls = actions.querySelectorAll("button, a");
-  controls.forEach((control) => {
-    if (control.tagName === "BUTTON") control.disabled = true;
-    else control.hidden = true;
-  });
+async function setEnabled(entry, enabled, button) {
+  button.disabled = true;
   notify();
+  let changed = false;
   try {
     await chrome.management.setEnabled(entry.id, enabled);
-    await refreshInstalled();
-    render();
-  } catch (error) {
-    try {
-      await refreshInstalled();
-      render();
-    } catch {
-      installed = new Map();
-      hasManagement = false;
-      render();
-    }
-    notify("No se pudo cambiar el estado. Comprueba la confirmación o las restricciones de Chrome y vuelve a intentarlo.");
+    changed = true;
+  } catch {
+    notify("No se pudo cambiar el estado. Comprueba la confirmación o las restricciones de Chrome.");
   }
-  const card = Array.from(catalogElement.children).find((item) => item.dataset.id === entry.id);
+  try {
+    await refreshManagement();
+  } catch {
+    managementKnown = false;
+    if (changed) notify("El estado cambió, pero no se pudo comprobar el resultado. Vuelve a abrir el launcher.");
+  }
+  render();
+  const card = Array.from(document.querySelectorAll("#library-list .card"))
+    .find((item) => item.dataset.id === entry.id);
   if (card) card.focus();
 }
 
 async function openSettings(info) {
-  notify();
   try {
     await chrome.tabs.create({ url: info.optionsUrl });
   } catch {
@@ -98,82 +163,120 @@ async function openSettings(info) {
   }
 }
 
-function render() {
-  catalogElement.replaceChildren();
-  managementElement.hidden = entries.length === 0;
-  if (entries.length === 0) {
-    const empty = document.createElement("div");
-    empty.className = "empty";
-    const title = document.createElement("h2");
-    title.textContent = "Aún no hay extensiones disponibles";
-    const description = document.createElement("p");
-    description.className = "muted";
-    description.textContent = "Las extensiones del proyecto aparecerán aquí cuando estén disponibles.";
-    empty.append(title, description);
-    catalogElement.append(empty);
-    return;
+function showInstallation() {
+  selectTab("store", true);
+  const details = document.querySelector("#installation");
+  details.open = true;
+  details.querySelector("summary").focus();
+}
+
+function makeCard(entry, store = false) {
+  const info = managementKnown ? installed.get(entry.id) : undefined;
+  const download = downloadsKnown ? downloaded.get(entry.id) : undefined;
+  const card = document.createElement("article");
+  card.className = "card";
+  card.dataset.id = entry.id;
+  card.tabIndex = -1;
+  const heading = document.createElement("div");
+  heading.className = "section-heading";
+  heading.append(makeText("h3", entry.name));
+  const state = info ? (info.enabled ? "Activa" : "Desactivada")
+    : managementKnown ? "No instalada" : "Sin comprobar";
+  heading.append(makeText("span", state, info && info.enabled ? "status active" : "status"));
+  card.append(heading);
+  if (store) card.append(makeText("p", entry.description, "description"));
+  const version = info ? info.version : entry.version;
+  if (version) card.append(makeText("p", `Versión ${version}`, "description"));
+  if (download) card.append(makeText("p", "ZIP descargado registrado en Chrome", "description"));
+  const actions = document.createElement("div");
+  actions.className = "actions";
+  if (!store && info) {
+    if (info.enabled && info.optionsUrl) actions.append(makeButton("Ajustes", () => openSettings(info), true));
+    if (info.enabled && info.mayDisable) actions.append(makeButton("Desactivar", (event) => setEnabled(entry, false, event.currentTarget)));
+    if (!info.enabled && info.mayEnable !== false) actions.append(makeButton("Activar", (event) => setEnabled(entry, true, event.currentTarget), true));
   }
+  if (!store && download) {
+    actions.append(makeButton("Mostrar en carpeta", () => chrome.downloads.show(download.id)));
+    actions.append(makeButton("Cómo instalar", showInstallation));
+  }
+  if (store) {
+    actions.append(makeDownload(entry));
+    actions.append(makeButton("Cómo instalar", showInstallation));
+  }
+  if (actions.childElementCount) card.append(actions);
+  return card;
+}
 
-  managementDescription.textContent = hasManagement
-    ? "La gestión está habilitada. Puedes retirar el permiso cuando quieras."
-    : "Permite consultar y cambiar el estado de las extensiones instaladas. Chrome solicitará el permiso de gestión.";
-  managementButton.textContent = hasManagement ? "Quitar permiso de gestión" : "Gestionar extensiones";
+function render() {
+  const knownEntries = managementKnown ? entries.filter((entry) => installed.has(entry.id)) : [];
+  document.querySelector("#available-count").textContent = catalogLoaded ? entries.length : "—";
+  document.querySelector("#installed-count").textContent = catalogLoaded && managementKnown ? knownEntries.length : "—";
+  document.querySelector("#active-count").textContent = catalogLoaded && managementKnown ? knownEntries.filter((entry) => installed.get(entry.id).enabled).length : "—";
+  document.querySelector("#disabled-count").textContent = catalogLoaded && managementKnown ? knownEntries.filter((entry) => !installed.get(entry.id).enabled).length : "—";
+  const home = document.querySelector("#home-installed");
+  home.replaceChildren();
+  if (!catalogLoaded) emptyList(home, "No se pudo consultar el catálogo.");
+  else if (!managementKnown) emptyList(home, "Sin comprobar. No se pudo consultar la gestión de extensiones; vuelve a abrir el launcher.");
+  else if (!knownEntries.length) emptyList(home, "No hay extensiones del proyecto instaladas.");
+  else knownEntries.forEach((entry) => {
+    const row = document.createElement("div");
+    row.className = "card section-heading";
+    row.append(makeText("span", entry.name), makeText("span", installed.get(entry.id).enabled ? "Activa" : "Desactivada", "status"));
+    home.append(row);
+  });
 
-  for (const entry of entries) {
-    const info = hasManagement ? installed.get(entry.id) : undefined;
-    const card = document.createElement("article");
-    card.className = "card";
-    card.dataset.id = entry.id;
-    card.tabIndex = -1;
-    const header = document.createElement("div");
-    header.className = "card-header";
-    const name = document.createElement("h2");
-    name.textContent = entry.name;
-    const status = document.createElement("span");
-    status.className = "status";
-    status.textContent = !hasManagement ? "Sin comprobar" : !info ? "No instalada" : info.enabled ? "Activa" : "Desactivada";
-    if (info && info.enabled) status.classList.add("active");
-    header.append(name, status);
-    const description = document.createElement("p");
-    description.className = "description muted";
-    description.textContent = entry.description;
-    const actions = document.createElement("div");
-    actions.className = "actions";
-    if (!hasManagement || !info) {
-      actions.append(makeDownload(entry));
-    } else if (info.enabled) {
-      if (info.optionsUrl) actions.append(makeButton("Ajustes", () => openSettings(info), true));
-      if (info.mayDisable) actions.append(makeButton("Desactivar", () => setEnabled(entry, false, actions)));
-    } else if (info.mayEnable !== false) {
-      actions.append(makeButton("Activar", () => setEnabled(entry, true, actions), true));
+  const library = document.querySelector("#library-list");
+  library.replaceChildren();
+  const libraryEntries = entries.filter((entry) =>
+    (managementKnown && installed.has(entry.id)) || (downloadsKnown && downloaded.has(entry.id)));
+  if (!catalogLoaded) emptyList(library, "No se pudo consultar el catálogo.");
+  else if (!entries.length) emptyList(library, "Aún no hay extensiones disponibles en el catálogo.");
+  else if (!libraryEntries.length) emptyList(library, managementKnown && downloadsKnown
+    ? "No se encontraron instalaciones ni descargas del catálogo."
+    : "No se encontraron resultados entre los datos consultados.");
+  else libraryEntries.forEach((entry) => library.append(makeCard(entry)));
+  if (entries.length && !managementKnown) library.append(makeText("p", "Instalaciones sin comprobar. Vuelve a abrir el launcher para intentarlo de nuevo.", "muted"));
+  if (entries.length && !downloadsKnown) library.append(makeText("p", "Descargas sin comprobar. Revisa el seguimiento de descargas en Ajustes.", "muted"));
+
+  const store = document.querySelector("#store-list");
+  store.replaceChildren();
+  if (!catalogLoaded) emptyList(store, "No se pudo cargar el catálogo.");
+  else if (!entries.length) emptyList(store, "Aún no hay extensiones disponibles.");
+  else entries.forEach((entry) => store.append(makeCard(entry, true)));
+  document.querySelector("#management-status").textContent = hasManagement === null
+    ? "Sin comprobar" : hasManagement ? "Necesario" : "No disponible";
+  document.querySelector("#downloads-status").textContent = hasDownloads === null
+    ? "Sin comprobar" : hasDownloads ? "Habilitado" : "Deshabilitado";
+  downloadsButton.textContent = hasDownloads === null ? "Comprobar permiso"
+    : hasDownloads ? "Quitar permiso" : "Conceder permiso";
+}
+
+async function changeDownloadsPermission(button) {
+  button.disabled = true;
+  notify();
+  try {
+    const granted = hasDownloads;
+    if (granted === null) {
+      await refreshData();
+      render();
+      return;
     }
-    card.append(header, description, actions);
-    catalogElement.append(card);
+    const changed = granted
+      ? await chrome.permissions.remove({ permissions: ["downloads"] })
+      : await chrome.permissions.request({ permissions: ["downloads"] });
+    if (!changed) notify(granted ? "No se pudo retirar el permiso." : "No se concedió el permiso.");
+    await refreshData();
+    render();
+  } catch {
+    notify("No se pudo cambiar el permiso. Vuelve a intentarlo.");
+    await refreshData();
+    render();
+  } finally {
+    button.disabled = false;
   }
 }
 
-managementButton.addEventListener("click", async () => {
-  managementButton.disabled = true;
-  notify();
-  try {
-    if (hasManagement) {
-      const removed = await chrome.permissions.remove({ permissions: ["management"] });
-      if (!removed) notify("No se pudo retirar el permiso de gestión.");
-    } else {
-      const granted = await chrome.permissions.request({ permissions: ["management"] });
-      if (!granted) notify("No se concedió el permiso. Puedes seguir consultando el catálogo.");
-    }
-    await refreshInstalled();
-    render();
-  } catch {
-    hasManagement = false;
-    installed = new Map();
-    render();
-    notify("No se pudo consultar o cambiar el permiso de gestión. Vuelve a intentarlo.");
-  } finally {
-    managementButton.disabled = false;
-  }
-});
+downloadsButton.addEventListener("click", () => changeDownloadsPermission(downloadsButton));
 
 async function load() {
   retryButton.hidden = true;
@@ -182,23 +285,14 @@ async function load() {
     const response = await fetch(chrome.runtime.getURL("catalog.json"));
     if (!response.ok) throw new Error("Could not load the catalog.");
     entries = validateCatalog(await response.json());
+    catalogLoaded = true;
   } catch {
     entries = [];
-    catalogElement.replaceChildren();
-    managementElement.hidden = true;
+    catalogLoaded = false;
     retryButton.hidden = false;
     notify("No se pudo cargar el catálogo. Vuelve a intentarlo.");
-    return;
   }
-  if (entries.length) {
-    try {
-      await refreshInstalled();
-    } catch {
-      hasManagement = false;
-      installed = new Map();
-      notify("No se pudo consultar el estado de las extensiones. Puedes seguir usando el catálogo.");
-    }
-  }
+  await refreshData();
   render();
 }
 

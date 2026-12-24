@@ -18,30 +18,53 @@ const Releases = (() => {
     return 0;
   }
 
+  function downloadUrl(candidate) {
+    try {
+      if (candidate.asset.state !== "uploaded") return null;
+      const url = new URL(candidate.asset.browser_download_url);
+      const expectedPath = `${repository}${candidate.tag}/${candidate.asset.name}`;
+      if (url.protocol !== "https:" || url.hostname !== "github.com" ||
+          url.port || url.username || url.password || url.pathname !== expectedPath ||
+          url.search || url.hash) return null;
+      return url.href;
+    } catch {
+      return null;
+    }
+  }
+
   function select(releases, name) {
     let latest = null;
     for (const release of releases) {
       if (!release || release.draft !== false || release.prerelease !== false ||
-          typeof release.tag_name !== "string" || !release.tag_name.startsWith(`${name}/v`)) continue;
-      const version = release.tag_name.slice(name.length + 2);
-      if (!versionPattern.test(version)) continue;
-      if (!latest || compareVersions(version, latest.version) > 0) latest = { version, release };
+          typeof release.tag_name !== "string") continue;
+      const tag = release.tag_name;
+      const unified = tag.startsWith("v") && versionPattern.test(tag.slice(1));
+      const legacy = tag.startsWith(`${name}/v`) && versionPattern.test(tag.slice(name.length + 2));
+      if (!unified && !legacy) continue;
+      const prefix = `${unified && name === "launcher" ? "jk-launcher" : name}-`;
+      const suffix = "-chrome.zip";
+      const assets = Array.isArray(release.assets) ? release.assets : [];
+      let matched = false;
+      for (const asset of assets) {
+        if (!asset || typeof asset.name !== "string" ||
+            !asset.name.startsWith(prefix) || !asset.name.endsWith(suffix)) continue;
+        const version = asset.name.slice(prefix.length, -suffix.length);
+        if (!versionPattern.test(version) || (legacy && version !== tag.slice(name.length + 2))) continue;
+        matched = true;
+        const candidate = { version, asset, tag };
+        if (!latest || compareVersions(version, latest.version) > 0 ||
+            (compareVersions(version, latest.version) === 0 && !downloadUrl(latest) && downloadUrl(candidate))) {
+          latest = candidate;
+        }
+      }
+      if (legacy && !matched) {
+        const version = tag.slice(name.length + 2);
+        if (!latest || compareVersions(version, latest.version) > 0) latest = { version };
+      }
     }
     if (!latest) return { state: "unpublished" };
-    const filename = `${name}-${latest.version}-chrome.zip`;
-    const asset = Array.isArray(latest.release.assets)
-      ? latest.release.assets.find((item) => item && item.name === filename && item.state === "uploaded")
-      : null;
-    try {
-      const url = new URL(asset.browser_download_url);
-      const expectedPath = `${repository}${name}/v${latest.version}/${filename}`;
-      if (url.protocol !== "https:" || url.hostname !== "github.com" ||
-          url.port || url.username || url.password || url.pathname !== expectedPath ||
-          url.search || url.hash) throw new Error("Invalid asset URL.");
-      return { state: "ok", version: latest.version, downloadUrl: url.href };
-    } catch {
-      return { state: "error" };
-    }
+    const url = downloadUrl(latest);
+    return url ? { state: "ok", version: latest.version, downloadUrl: url } : { state: "error" };
   }
 
   async function fetchAll(fetcher, signal) {

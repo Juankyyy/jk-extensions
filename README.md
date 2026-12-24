@@ -101,11 +101,13 @@ Run JK YouTube's automated checks with
 Run the launcher's checks with
 `node --test tests/releases.test.js tests/popup-preferences.test.js`.
 
-Each extension is packaged and released independently. See
+Each extension is packaged independently and project releases may contain multiple packages. See
 [spec.md](spec.md#distribución-y-versiones) for the verification and release workflow,
 and [AGENTS.md](AGENTS.md) for project conventions.
-The launcher checks tags named `<component>/v<version>` and assets named
-`<component>-<version>-chrome.zip`; its own component name is `launcher`.
+The launcher checks unified `v<version>` releases for assets named
+`<component>-<version>-chrome.zip` (using `jk-launcher` for the launcher), and
+also recognizes historical `<component>/v<version>` releases, whose launcher
+asset uses `launcher-<version>-chrome.zip`.
 
 </details>
 

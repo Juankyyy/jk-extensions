@@ -44,25 +44,31 @@ Se emplean Manifest V3, HTML, CSS y JavaScript nativos, sin compilación ni depe
 
 ## Distribución y versiones
 
-Cada extensión se publica por separado en GitHub Releases. Su tag tiene el formato `<nombre>/v<versión>`, por ejemplo, `copiar-titulo/v0.1.0`. El nombre del ZIP identifica la extensión y su versión.
+Cada publicación tiene una única release de GitHub con un tag del proyecto en formato `v<versión>`, por ejemplo, `v0.1.0`. Puede incluir el launcher, una o varias extensiones, o cualquier combinación de ellos. Solo incluye los paquetes que se publican por primera vez o se actualizan en esa ocasión.
 
-1. Termina la extensión en su rama y prepara un ZIP con `manifest.json` y una copia de `LICENSE` en la raíz.
-2. Descomprime ese ZIP y carga la carpeta en Chrome. Comprueba que se instala y que funcionan la utilidad y sus ajustes. Aplica las verificaciones de ligereza de `AGENTS.md`.
-3. Integra en `main` y etiqueta el commit que corresponde al contenido verificado. Si el contenido del paquete cambia al integrar, vuelve a prepararlo y probarlo antes de etiquetar.
-4. Publica el ZIP verificado en la release del tag junto con una descripción de los cambios y las instrucciones de instalación.
+El launcher y cada extensión mantienen su propia versión en `manifest.json`, independiente de la versión de la release. Cada ZIP se instala por separado y su nombre identifica el componente, su versión y el navegador. Los paquetes que no cambian conservan su versión y sus descargas anteriores.
+
+Para JK Launcher, usa el nombre `jk-launcher-<versión>-<navegador>.zip`, por ejemplo `jk-launcher-0.1.0-chrome.zip`.
+
+Por ejemplo, `jk-extensions v0.1.0` puede incluir JK Launcher `0.1.0` y JK YouTube `0.1.0`; `jk-extensions v0.1.1`, solo JK Launcher `0.1.1`; y `jk-extensions v0.1.2`, solo JK YouTube `0.1.1`. En este último caso, el ZIP para Chrome se llama `youtube-tweaks-0.1.1-chrome.zip`.
+
+1. Termina en sus ramas los componentes que se van a publicar y prepara cada ZIP con `manifest.json` y una copia de `LICENSE` en la raíz.
+2. Descomprime cada ZIP y carga la carpeta en Chrome. Comprueba que se instala y que funcionan la utilidad y sus ajustes. Aplica las verificaciones de ligereza de `AGENTS.md`.
+3. Integra en `main` y etiqueta el commit que contiene todos los paquetes verificados. Si un paquete cambia al integrar, vuelve a prepararlo y probarlo antes de etiquetar.
+4. Publica una sola release para ese tag, con todos los ZIP verificados como adjuntos. Comprueba sus enlaces directos después de publicar.
 
 En las primeras versiones, la instalación es manual: descarga y descomprime el ZIP, activa **Modo desarrollador** en `chrome://extensions` y elige **Cargar descomprimida** para seleccionar la carpeta con `manifest.json`. Para actualizar, reemplaza los archivos de esa carpeta con los de la nueva versión y pulsa **Recargar** en `chrome://extensions`.
 
 ### Notas y descargas de la release
 
-Las notas se escriben en inglés y se inspiran en la [release v0.5.0 de Auto Queue](https://github.com/Juankyyy/auto-queue/releases/tag/v0.5.0): comienzan con un resumen breve y usan encabezados con emojis y listas claras que expliquen los cambios para el usuario. Incluye solo las secciones que aporten información en esa versión, como **✨ What's New**, **🛠️ Fixes**, **🪶 Lightweight** y **🚀 Installation**. Las cifras de tamaño o rendimiento deben estar medidas.
+Las notas se escriben en inglés y se inspiran en la [release v0.5.0 de Auto Queue](https://github.com/Juankyyy/auto-queue/releases/tag/v0.5.0). Empiezan con un resumen breve y tienen una sección por cada componente que se publica o actualiza, con su nombre y versión. Dentro de cada sección, usa encabezados como **✨ What's New**, **🛠️ Fixes** o **🪶 Lightweight** según corresponda. Las instrucciones de **🚀 Installation** pueden compartirse si son las mismas para todos los paquetes. Las cifras de tamaño o rendimiento deben estar medidas.
 
-La sección **📦 Downloads** facilita la descarga independiente de cada extensión disponible:
+A la izquierda del nombre de cada componente, muestra su icono oficial de 32 × 32 px a 20 × 20 px. Enlaza el PNG del tag de la release para que el icono se conserve en publicaciones anteriores.
 
-- Muestra una tabla por navegador, con columnas **File**, **Size** y **Description**. Usa el tamaño real y enlaza cada nombre de archivo directamente al ZIP correspondiente.
-- Mientras solo se publique para Chrome, muestra únicamente su tabla. Cuando haya paquetes para Firefox, presenta su tabla por separado de la de Chrome e incluye solo los paquetes disponibles para cada navegador.
-- Cuando exista el launcher, aparece primero en la tabla de cada navegador para el que esté disponible.
-- Una release de una extensión adjunta únicamente su ZIP verificado; las filas de otras extensiones o del launcher enlazan a sus ZIP ya publicados, usando versiones concretas. Así se mantiene una release independiente por extensión sin duplicar los archivos.
+La sección **📦 Downloads** lista únicamente los ZIP adjuntos a esa release:
+
+- Agrupa las descargas por navegador. Dentro de cada grupo, presenta primero una tabla exclusiva para **JK Launcher — Recommended** si se incluye su ZIP, seguida de una tabla **Individual extensions** si se incluyen extensiones. Ordena las extensiones alfabéticamente por su nombre visible.
+- Usa las columnas **File**, **Size** y **Description** en ambas tablas. Muestra el tamaño real y enlaza cada nombre de archivo directamente al ZIP correspondiente. Omite los grupos y las tablas sin paquetes adjuntos.
 
 ## Launcher opcional
 
@@ -84,7 +90,7 @@ Los IDs de Chrome son `djcfkocpgemefcpggkbdpdclbegblcme` para JK Launcher y `goa
 
 El popup organiza la información en **Inicio**, **Extensiones**, **Tienda** y **Ajustes**. El resumen y la biblioteca se limitan a las extensiones del catálogo: sin permiso o si falla una consulta, los datos correspondientes se presentan como sin comprobar, nunca como cero. La tienda ofrece descargas e instrucciones de instalación manual; no instala ni actualiza extensiones automáticamente.
 
-Al abrir el popup, el launcher consulta las releases públicas de GitHub mediante `api.github.com`, sin sondeo ni actividad en segundo plano. En Ajustes se puede desactivar esa consulta automática; la preferencia se guarda localmente y está activada por defecto. **Comprobar actualizaciones** permite consultar manualmente aunque esté desactivada. Compara la última versión estable de cada componente con la instalada y muestra los ZIP disponibles. Los tags siguen `<nombre>/v<versión>` y los ZIP `<nombre>-<versión>-chrome.zip`; el nombre del launcher es `launcher`. Si falla la consulta o falta el ZIP, lo indica y la tienda conserva el enlace local como alternativa, que puede estar desactualizada. Las actualizaciones se instalan manualmente.
+Al abrir el popup, el launcher consulta las releases públicas de GitHub mediante `api.github.com`, sin sondeo ni actividad en segundo plano. En Ajustes se puede desactivar esa consulta automática; la preferencia se guarda localmente y está activada por defecto. **Comprobar actualizaciones** permite consultar manualmente aunque esté desactivada. Compara la última versión estable de cada componente con la instalada y muestra los ZIP disponibles. Los tags unificados siguen `v<versión>`; cada ZIP indica la versión propia del componente con el formato `<nombre>-<versión>-chrome.zip` y el nombre `jk-launcher` para el launcher. También se reconocen los tags históricos `<nombre>/v<versión>` y el nombre anterior `launcher` para su ZIP. Si falla la consulta, lo indica y la tienda conserva el enlace local como alternativa, que puede estar desactualizada. Las actualizaciones se instalan manualmente.
 
 Cuando una entrada tenga funciones, la tienda las muestra en su ficha y la biblioteca las ofrece en un desplegable cerrado por defecto. El README principal también describe en inglés las funciones de cada extensión y señala si aún está en desarrollo; se mantienen ambas descripciones actualizadas cuando cambie su comportamiento.
 

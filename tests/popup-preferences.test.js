@@ -5,6 +5,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
+test("home keeps update controls without the removed resource notice", () => {
+  const html = fs.readFileSync("launcher/popup/popup.html", "utf8");
+  assert.doesNotMatch(html, /Uso de recursos|administrador de tareas/i);
+  assert.match(html, /id="launcher-update"/);
+  assert.match(html, /id="check-updates"/);
+});
+
 class Element {
   constructor() {
     this.listeners = {};

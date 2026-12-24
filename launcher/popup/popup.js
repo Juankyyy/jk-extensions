@@ -210,7 +210,7 @@ async function setEnabled(entry, enabled, button) {
     await chrome.management.setEnabled(entry.id, enabled);
     changed = true;
   } catch {
-    notify("No se pudo cambiar el estado. Comprueba la confirmación o las restricciones de Chrome.");
+    notify("No se pudo cambiar el estado. Comprueba la confirmación o las restricciones del navegador.");
   }
   try {
     await refreshManagement();
@@ -228,7 +228,7 @@ async function openSettings(info) {
   try {
     await chrome.tabs.create({ url: info.optionsUrl });
   } catch {
-    notify("No se pudieron abrir los ajustes. Abre chrome://extensions y selecciona los detalles de la extensión.");
+    notify("No se pudieron abrir los ajustes. Abre el gestor de extensiones del navegador y selecciona los detalles de la extensión.");
   }
 }
 
@@ -261,7 +261,7 @@ function makeCard(entry, store = false) {
     const catalogVersion = entry.version ? `Versión del catálogo: ${entry.version}. ` : "";
     card.append(makeText("p", `${catalogVersion}La descarga local puede no ser la última versión.`, "description"));
   }
-  if (download) card.append(makeText("p", "ZIP descargado registrado en Chrome", "description"));
+  if (download) card.append(makeText("p", "ZIP descargado registrado en el navegador", "description"));
   const actions = document.createElement("div");
   actions.className = "actions";
   const hasUpdate = info && latest?.state === "ok" &&

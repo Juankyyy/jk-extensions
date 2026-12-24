@@ -1,0 +1,25 @@
+main {
+  width: min(calc(100% - 32px), 520px);
+  margin: 40px auto;
+}
+
+.settings-card {
+  margin-top: 18px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.setting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+label { font-weight: 650; }
+select { min-inline-size: 84px; background: var(--control-surface); }
+p { margin-top: 8px; }
+#status:not(.error) { color: var(--accent); }

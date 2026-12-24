@@ -37,6 +37,10 @@ section > .muted, .intro { margin-top: 4px; line-height: 1.4; }
 .status { flex-shrink: 0; border-radius: 20px; padding: 3px 7px; background: #eef0f7; font-size: 11px; }
 .active { color: #166b48; background: #e3f5eb; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.setting { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.setting input { flex: none; margin: 0; }
+dialog { width: calc(100% - 32px); max-width: 370px; padding: 16px; border: 1px solid #c7ccdc; border-radius: 10px; background: #fff; color: #202333; }
+dialog::backdrop { background: rgb(0 0 0 / 55%); }
 #message:not(:empty) { margin-bottom: 12px; padding: 10px; border-radius: 7px; background: #fff0e4; color: #813c16; line-height: 1.4; }
 #retry { margin-bottom: 12px; }
 details { margin-top: 16px; color: #646b7f; line-height: 1.5; }
@@ -57,5 +61,6 @@ details ol { padding-left: 20px; }
   .text-button { color: #aebaff; background: transparent; }
   .status { background: #373b4c; }
   .active { color: #a2eac4; background: #24513b; }
+  dialog { background: #252836; border-color: #4b5064; color: #f1f2f9; }
   #message:not(:empty) { background: #503120; color: #ffd0aa; }
 }

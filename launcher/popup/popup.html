@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JK Launcher</title>
   <link rel="stylesheet" href="popup.css">
+  <script src="releases.js" defer></script>
   <script src="popup.js" defer></script>
 </head>
 <body>
@@ -32,7 +33,8 @@
       </div>
       <div class="section-heading"><h3>Instaladas</h3><button class="text-button" type="button" data-go="library">Ver extensiones</button></div>
       <div id="home-installed" class="list"></div>
-      <div class="notice"><h3>Uso de recursos</h3><p>Chrome no permite consultar aquí la CPU y la memoria de cada extensión. En Windows, abre el administrador de tareas de Chrome con <strong>Mayús + Esc</strong> para consultarlas.</p></div>
+      <div id="launcher-update" class="notice" aria-live="polite"></div>
+      <div class="actions"><button id="check-updates" type="button">Comprobar actualizaciones</button></div>
     </section>
     <section id="library" role="tabpanel" aria-labelledby="tab-library" hidden>
       <div class="section-heading"><h2>Mis extensiones</h2><button class="primary" type="button" data-go="store">Explorar tienda</button></div>
@@ -43,6 +45,7 @@
       <h2>Tienda del proyecto</h2>
       <p class="muted intro">Descubre y descarga las extensiones disponibles.</p>
       <div id="store-list" class="list"></div>
+      <div class="actions"><button id="downloads-button" type="button">Seguimiento de descargas</button></div>
       <details id="installation">
         <summary>Cómo instalar</summary>
         <ol>
@@ -55,19 +58,22 @@
     </section>
     <section id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
       <h2>Ajustes del launcher</h2>
-      <p class="muted intro">Decide qué datos puede consultar el launcher.</p>
+      <p class="muted intro">Configura las preferencias del launcher.</p>
       <div class="list">
         <div class="card">
-          <div class="section-heading"><h3>Gestión de extensiones</h3><span id="management-status" class="status"></span></div>
-          <p class="description">Permiso necesario para consultar las extensiones instaladas y permitir activarlas o desactivarlas.</p>
-        </div>
-        <div class="card">
-          <div class="section-heading"><h3>Seguimiento de descargas</h3><span id="downloads-status" class="status"></span></div>
-          <p class="description">Consulta el historial de descargas de Chrome para reconocer los ZIP del catálogo. El permiso da acceso al historial de descargas.</p>
-          <div class="actions"><button id="downloads-button" type="button"></button></div>
+          <label class="setting"><input id="auto-updates" type="checkbox" disabled> <strong>Buscar actualizaciones al abrir JK Launcher</strong></label>
+          <p class="description">Consulta GitHub al abrir el launcher. También puedes comprobar manualmente desde Inicio.</p>
         </div>
       </div>
     </section>
   </main>
+  <dialog id="downloads-dialog" aria-labelledby="downloads-dialog-title" aria-describedby="downloads-dialog-description">
+    <h2 id="downloads-dialog-title">Seguimiento de descargas</h2>
+    <p id="downloads-dialog-description" class="description">Opcionalmente, el launcher puede reconocer los ZIP descargados. Para ello, Chrome solicitará acceso a tu historial de descargas. Puedes usar la tienda sin concederlo y retirar el permiso cuando quieras.</p>
+    <div class="actions">
+      <button id="downloads-allow" class="primary" type="button">Activar seguimiento</button>
+      <button id="downloads-dismiss" type="button">Continuar sin seguimiento</button>
+    </div>
+  </dialog>
 </body>
 </html>

@@ -15,7 +15,7 @@ tasks. **JK Launcher** is the recommended way to discover and manage them in Chr
 
 **[Download JK Launcher for Chrome][launcher-download]** · [Browse individual extensions](#-extensions)
 
-[launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.0/jk-launcher-0.1.0-chrome.zip
+[launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.1/jk-launcher-0.1.1-chrome.zip
 
 The project currently targets Chrome. Firefox is a future goal, not a supported browser
 yet. The launcher interface is currently in Spanish.

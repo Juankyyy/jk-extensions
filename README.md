@@ -5,20 +5,21 @@
 <p align="center"><strong>Lightweight browser extensions for everyday tasks.</strong></p>
 
 <p align="center">
-  <img src="https://shieldcn.dev/badge/browser-Chrome.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;logo=googlechrome&amp;logoColor=4285F4&amp;color=3f3f46" alt="Browser: Chrome">
+  <img src="https://shieldcn.dev/badge/platform-Chromium.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;color=3f3f46" alt="Platform: Chromium">
   <img src="https://shieldcn.dev/badge/manifest-V3.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;color=3f3f46" alt="Manifest V3">
   <a href="LICENSE"><img src="https://shieldcn.dev/badge/license-GPL%203.0.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;logo=lu:Scale&amp;logoColor=A1A1AA&amp;color=3f3f46" alt="License: GPL-3.0"></a>
 </p>
 
 **JK Extensions** is a collection of lightweight browser extensions for everyday
-tasks. **JK Launcher** is the recommended way to discover and manage them in Chrome.
+tasks. **JK Launcher** is the recommended way to discover and manage them.
 
-**[Download JK Launcher for Chrome][launcher-download]** · [Browse individual extensions](#-extensions)
+**[Download JK Launcher][launcher-download]** · [Browse individual extensions](#-extensions)
 
 [launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.0/jk-launcher-0.1.0-chrome.zip
 
-The project currently targets Chrome. Firefox is a future goal, not a supported browser
-yet. The launcher interface is currently in Spanish.
+The project currently targets the Chromium extension platform. Compatibility with
+individual browsers has not necessarily been verified. Firefox is a future goal, not
+a supported browser yet. The launcher interface is currently in Spanish.
 
 ## ✨ JK Launcher
 
@@ -38,10 +39,11 @@ JK Launcher brings the project catalog together in one popup:
 
 ### <img src="extensions/volume/icons/icon-32.png" alt="" width="32" height="32"> JK Volume (in development)
 
-- Adjust each Chrome tab from 0% to 600% and reset it to its original volume.
+- Adjust each tab from 0% to 600% and reset it to its original volume.
 - See the slider and percentage change color as the volume rises above 200%.
 - Find and switch to tabs with audio or an active adjustment.
-- Set a maximum volume in the extension's local settings. Requires Chrome 116 or later.
+- Set a maximum volume in the extension's local settings. Requires the APIs available
+  in Chromium 116 or later; support varies by browser.
 
 ### <img src="assets/youtube-tweaks.png" alt="" width="32" height="32"> JK YouTube
 
@@ -54,35 +56,35 @@ Lightweight improvements for YouTube.
 
 ### Start with JK Launcher (recommended)
 
-1. [Download JK Launcher for Chrome][launcher-download] and extract the ZIP.
-2. Open `chrome://extensions` and turn on **Developer mode**.
+1. [Download JK Launcher][launcher-download] and extract the ZIP.
+2. Open the browser's extension manager and turn on **Developer mode**.
 3. Select **Load unpacked** and choose the extracted folder containing `manifest.json`.
-   Keep that folder for Chrome to use.
-4. Open **JK Launcher** from Chrome's extensions toolbar. Use **Tienda** to find
+   Keep that folder for the browser to use.
+4. Open **JK Launcher** from the browser's extensions toolbar. Use **Tienda** to find
    extensions and download their ZIPs, then load each one manually using the same
-   Chrome steps. Use **Extensiones** to enable or disable installed extensions and
+   steps. Use **Extensiones** to enable or disable installed extensions and
    open their settings when available.
 
-Chrome may display a permission warning when the launcher is installed or updated.
+The browser may display a permission warning when the launcher is installed or updated.
 
 ### Install an individual extension
 
-Each extension works on its own. Download its Chrome ZIP from
+Each extension works on its own. Download its ZIP from
 [GitHub Releases](https://github.com/Juankyyy/jk-extensions/releases), extract it,
-and load the folder containing `manifest.json` using the Chrome steps above.
+and load the folder containing `manifest.json` using the steps above.
 
 To update, replace that folder's files with the new version and select **Reload** in
-`chrome://extensions`.
+the browser's extension manager.
 
 ## 🔐 Permissions and data
 
-- **Extension management (`management`)** is required. The launcher queries Chrome's
+- **Extension management (`management`)** is required. The launcher queries the browser's
   installed extensions to identify catalog entries and lets you enable or disable them
   when you choose. If the query fails, their state is shown as unchecked rather than
   assumed.
 - **Downloads (`downloads`)** is optional and can be granted or removed in the launcher's
-  **Ajustes** tab. It gives access to Chrome's download history; the launcher searches
-  for completed downloads matching catalog URLs. It does not scan folders, and Chrome's
+  **Ajustes** tab. It gives access to the browser's download history; the launcher searches
+  for completed downloads matching catalog URLs. It does not scan folders, and the browser's
   information about whether a downloaded file still exists may be out of date.
 - Each extension's settings belong to that extension and are stored locally. The
   launcher reads its data while its popup is open; it has no content scripts, service
@@ -95,8 +97,8 @@ To update, replace that folder's files with the new version and select **Reload*
 
 | Path | Contents |
 |---|---|
-| `launcher/` | Independent Chrome launcher, local catalog and popup |
-| `launcher/icons/` | Launcher icons used by Chrome and the popup |
+| `launcher/` | Independent launcher, local catalog and popup |
+| `launcher/icons/` | Launcher icons used by the browser and the popup |
 | `extensions/` | Independent extensions, each with its own manifest and package |
 | `assets/` | Visual assets used by this README |
 | `spec.md` | Project scope, architecture and release workflow (Spanish) |
@@ -108,7 +110,7 @@ after changing its files.
 
 Run the automated checks with `node --test tests/*.test.js`. JK Volume's
 automated test simulates audio capture and cleanup; use the
-[Chrome verification steps](spec.md#jk-volume) to check the real audio, popup
+[Browser verification steps](spec.md#jk-volume) to check the real audio, popup
 and settings.
 
 Each extension has its own version and ZIP. A GitHub release groups only the

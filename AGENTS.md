@@ -7,7 +7,8 @@ Consulta [`spec.md`](spec.md) para conocer el alcance del proyecto y las decisio
 - Escribe `AGENTS.md` y `spec.md` en español.
 - Usa inglés para el resto de la documentación, el código, los comentarios, los mensajes internos, los commits, las notas de publicación y el resto del contenido relacionado con Git.
 - Mantén las conversaciones con el usuario en español.
-- Por ahora, conserva en español la interfaz visible del launcher y de las extensiones, incluidos los mensajes visibles y las descripciones que muestra el navegador.
+- Por ahora, conserva en español la interfaz visible del launcher y de las extensiones, incluidos los mensajes visibles. Las descripciones de los manifiestos que muestra el navegador se escriben en inglés.
+- En la interfaz y en las conversaciones, utiliza «el navegador» en lugar de nombres de navegadores cuando no sean imprescindibles. En la documentación técnica, utiliza «Chromium» cuando corresponda, sin afirmar compatibilidad no verificada.
 
 ## Gestiona la rama de trabajo
 
@@ -22,4 +23,4 @@ Consulta [`spec.md`](spec.md) para conocer el alcance del proyecto y las decisio
 - Usa Manifest V3, HTML, CSS, JavaScript y APIs nativas del navegador como punto de partida. Evita frameworks, dependencias y pasos de compilación por defecto. Justifica cualquier excepción en la especificación de la extensión.
 - Ejecuta código al ocurrir el evento que lo necesita o cuando el usuario use la función. Prefiere las APIs declarativas cuando resuelvan la tarea. Evita el sondeo periódico, la actividad en segundo plano en reposo y la inyección de código fuera de los sitios o páginas necesarios.
 - Pide solo los permisos y accesos a sitios que requiera la función. Incluye en el paquete únicamente los archivos que necesite esa extensión.
-- Antes de publicar, comprueba el tamaño del ZIP, en qué páginas se carga código y qué actividad queda en reposo. Si el cambio afecta al rendimiento, compara el antes y el después en Chrome.
+- Antes de publicar, comprueba el tamaño del ZIP, en qué páginas se carga código y qué actividad queda en reposo. Si el cambio afecta al rendimiento, compara el antes y el después en el navegador utilizado para la verificación.

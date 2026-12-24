@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "JK YouTube",
+  "version": "0.1.0",
+  "description": "Mejoras ligeras para YouTube.",
+  "permissions": ["storage"],
+  "options_page": "options/options.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/*",
+        "https://youtube.com/*",
+        "https://m.youtube.com/*"
+      ],
+      "js": ["channel-videos.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

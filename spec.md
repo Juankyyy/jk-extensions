@@ -48,6 +48,8 @@ Cada publicación tiene una única release de GitHub con un tag del proyecto en 
 
 El launcher y cada extensión mantienen su propia versión en `manifest.json`, independiente de la versión de la release. Cada ZIP se instala por separado y su nombre identifica el componente, su versión y el navegador. Los paquetes que no cambian conservan su versión y sus descargas anteriores.
 
+Para JK Launcher, usa el nombre `jk-launcher-<versión>-<navegador>.zip`, por ejemplo `jk-launcher-0.1.0-chrome.zip`.
+
 Por ejemplo, `jk-extensions v0.1.0` puede incluir JK Launcher `0.1.0` y JK YouTube `0.1.0`; `jk-extensions v0.1.1`, solo JK Launcher `0.1.1`; y `jk-extensions v0.1.2`, solo JK YouTube `0.1.1`. En este último caso, el ZIP para Chrome se llama `youtube-tweaks-0.1.1-chrome.zip`.
 
 1. Termina en sus ramas los componentes que se van a publicar y prepara cada ZIP con `manifest.json` y una copia de `LICENSE` en la raíz.
@@ -65,13 +67,12 @@ A la izquierda del nombre de cada componente, muestra su icono oficial de 32 × 
 
 La sección **📦 Downloads** lista únicamente los ZIP adjuntos a esa release:
 
-- Muestra una tabla por navegador, con columnas **File**, **Size** y **Description**. Usa el tamaño real y enlaza cada nombre de archivo directamente al ZIP correspondiente.
-- Mientras solo se publique para Chrome, muestra únicamente su tabla. Cuando haya paquetes para Firefox, presenta su tabla por separado de la de Chrome e incluye solo los paquetes disponibles para cada navegador.
-- Si se incluye el launcher, aparece primero en la tabla de cada navegador para el que se publique.
+- Agrupa las descargas por navegador. Dentro de cada grupo, presenta primero una tabla exclusiva para **JK Launcher — Recommended** si se incluye su ZIP, seguida de una tabla **Individual extensions** si se incluyen extensiones. Ordena las extensiones alfabéticamente por su nombre visible.
+- Usa las columnas **File**, **Size** y **Description** en ambas tablas. Muestra el tamaño real y enlaza cada nombre de archivo directamente al ZIP correspondiente. Omite los grupos y las tablas sin paquetes adjuntos.
 
-## Launcher opcional
+## JK Launcher recomendado
 
-El launcher ofrece un punto central para consultar el catálogo del proyecto y gestionar sus extensiones. Se instala y funciona de forma independiente; las preferencias de cada utilidad siguen guardándose en la extensión que las utiliza.
+JK Launcher es la forma recomendada de consultar el catálogo del proyecto y gestionar sus extensiones desde un solo lugar. Las extensiones también se pueden instalar y usar por separado; las preferencias de cada utilidad siguen guardándose en la extensión que las utiliza.
 
 En Chrome, el launcher requiere el permiso `management` para activar o desactivar las extensiones instaladas del proyecto. En Firefox, [`management.setEnabled()`](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/management/setEnabled) solo permite cambiar el estado de los temas. Si se incorpora Firefox, el launcher podrá ofrecer el catálogo y el acceso a los ajustes y dejar la activación en el gestor del navegador.
 

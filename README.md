@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/jklauncher-banner.png" alt="JK Launcher">
+  <img src="assets/jkextensions-banner.png" alt="JK Extensions">
 </p>
 
 <p align="center"><strong>Lightweight browser extensions for everyday tasks.</strong></p>
@@ -10,9 +10,12 @@
   <a href="LICENSE"><img src="https://shieldcn.dev/badge/license-GPL%203.0.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;logo=lu:Scale&amp;logoColor=A1A1AA&amp;color=3f3f46" alt="License: GPL-3.0"></a>
 </p>
 
-**jk-extensions** is a collection of small, independent browser extensions designed to
-solve specific everyday tasks. Use each extension on its own, or use **JK Launcher** as
-an optional place to explore and manage the collection.
+**JK Extensions** is a collection of lightweight browser extensions for everyday
+tasks. **JK Launcher** is the recommended way to discover and manage them in Chrome.
+
+**[Download JK Launcher for Chrome][launcher-download]** · [Browse individual extensions](#-extensions)
+
+[launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.0/jk-launcher-0.1.0-chrome.zip
 
 The project currently targets Chrome. Firefox is a future goal, not a supported browser
 yet. The launcher interface is currently in Spanish.
@@ -42,20 +45,25 @@ Lightweight improvements for YouTube.
 
 ## 🚀 Getting started
 
-### 1. Get a package
+### Start with JK Launcher (recommended)
 
-Look for the Chrome ZIP for JK Launcher or JK YouTube in
-[GitHub Releases](https://github.com/Juankyyy/jk-extensions/releases). Extract the ZIP
-and keep the extracted folder for Chrome to use.
-
-### 2. Load the extension in Chrome
-
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Select **Load unpacked** and choose the folder containing `manifest.json`.
-3. If you installed JK Launcher, open it from Chrome's extensions toolbar.
+1. [Download JK Launcher for Chrome][launcher-download] and extract the ZIP.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Select **Load unpacked** and choose the extracted folder containing `manifest.json`.
+   Keep that folder for Chrome to use.
+4. Open **JK Launcher** from Chrome's extensions toolbar. Use **Tienda** to find
+   extensions and download their ZIPs, then load each one manually using the same
+   Chrome steps. Use **Extensiones** to enable or disable installed extensions and
+   open their settings when available.
 
 Chrome may display a permission warning when the launcher is installed or updated.
-JK YouTube works independently and can also be downloaded from the launcher catalog.
+
+### Install an individual extension
+
+Each extension works on its own. Download its Chrome ZIP from
+[GitHub Releases](https://github.com/Juankyyy/jk-extensions/releases), extract it,
+and load the folder containing `manifest.json` using the Chrome steps above.
+
 To update, replace that folder's files with the new version and select **Reload** in
 `chrome://extensions`.
 

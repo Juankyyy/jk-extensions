@@ -11,7 +11,7 @@
 <body>
   <header class="header">
     <img class="logo" src="../icons/icon-128.png" alt="" width="40" height="40">
-    <div><h1>JK Launcher</h1><p class="muted">Extensiones del proyecto</p></div>
+    <div><h1>JK Launcher</h1><p class="muted">Gestiona tus extensiones</p></div>
   </header>
   <nav class="tabs" role="tablist" aria-label="Secciones">
     <button id="tab-home" role="tab" aria-controls="home" aria-selected="true" type="button">Inicio</button>
@@ -24,49 +24,68 @@
     <button id="retry" type="button" hidden>Reintentar</button>
     <section id="home" role="tabpanel" aria-labelledby="tab-home">
       <h2>Resumen</h2>
-      <p class="muted">Extensiones de este proyecto</p>
+      <p class="muted">Tus extensiones de un vistazo</p>
       <div class="stats">
-        <div class="stat"><span>Disponibles para descargar</span><strong id="available-count">—</strong></div>
+        <div class="stat"><span>En el catálogo</span><strong id="available-count">—</strong></div>
         <div class="stat"><span>Instaladas</span><strong id="installed-count">—</strong></div>
         <div class="stat"><span>Activas</span><strong id="active-count">—</strong></div>
         <div class="stat"><span>Desactivadas</span><strong id="disabled-count">—</strong></div>
       </div>
       <div class="section-heading"><h3>Instaladas</h3><button class="text-button" type="button" data-go="library">Ver extensiones</button></div>
       <div id="home-installed" class="list"></div>
-      <div id="launcher-update" class="notice" aria-live="polite"></div>
-      <div class="actions"><button id="check-updates" type="button">Comprobar actualizaciones</button></div>
     </section>
     <section id="library" role="tabpanel" aria-labelledby="tab-library" hidden>
-      <div class="section-heading"><h2>Mis extensiones</h2><button class="primary" type="button" data-go="store">Explorar tienda</button></div>
-      <p class="muted intro">Instalaciones y descargas reconocidas del catálogo.</p>
+      <h2>Mis extensiones</h2>
+      <p class="muted intro">Gestiona tus extensiones y termina de instalar tus descargas.</p>
       <div id="library-list" class="list"></div>
     </section>
     <section id="store" role="tabpanel" aria-labelledby="tab-store" hidden>
-      <h2>Tienda del proyecto</h2>
+      <div class="section-heading">
+        <h2>Tienda</h2>
+        <button id="installation-help" type="button">Cómo instalar</button>
+      </div>
       <p class="muted intro">Descubre y descarga las extensiones disponibles.</p>
       <div id="store-list" class="list"></div>
-      <div class="actions"><button id="downloads-button" type="button">Seguimiento de descargas</button></div>
-      <details id="installation">
-        <summary>Cómo instalar</summary>
-        <ol>
-          <li>Descarga y descomprime el ZIP de la extensión.</li>
-          <li>Abre el gestor de extensiones del navegador y activa el modo desarrollador.</li>
-          <li>Selecciona <strong>Cargar descomprimida</strong> y elige la carpeta descomprimida.</li>
-        </ol>
-        <p>Para actualizar, sustituye los archivos y pulsa <strong>Recargar</strong> en el gestor de extensiones.</p>
-      </details>
     </section>
     <section id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
       <h2>Ajustes del launcher</h2>
       <p class="muted intro">Configura las preferencias del launcher.</p>
-      <div class="list">
-        <div class="card">
+      <div class="list settings-list">
+        <section class="card" aria-labelledby="updates-title">
+          <h3 id="updates-title">Actualizaciones de JK Launcher</h3>
+          <div id="launcher-update" aria-live="polite"></div>
           <label class="setting"><input id="auto-updates" type="checkbox" disabled> <strong>Buscar actualizaciones al abrir JK Launcher</strong></label>
-          <p class="description">Consulta GitHub al abrir el launcher. También puedes comprobar manualmente desde Inicio.</p>
-        </div>
+          <p class="description">Consulta GitHub al abrir el launcher. Puedes comprobar las versiones manualmente en cualquier momento.</p>
+          <div class="actions"><button id="check-updates" type="button">Comprobar actualizaciones</button></div>
+        </section>
+        <section class="card" aria-labelledby="permissions-title">
+          <h3 id="permissions-title">Permisos</h3>
+          <div class="section-heading permission-heading">
+            <h4>Seguimiento de descargas</h4>
+            <span class="status" id="downloads-status" role="status">Sin comprobar</span>
+          </div>
+          <p class="description">Permite consultar el historial de descargas del navegador para reconocer los ZIP del catálogo. Es opcional.</p>
+          <div class="actions"><button id="downloads-button" type="button">Comprobar permiso</button></div>
+        </section>
       </div>
     </section>
   </main>
+  <dialog id="features-dialog" aria-labelledby="features-title">
+    <div class="dialog-header" id="features-heading"></div>
+    <ul class="dialog-list" id="features-list"></ul>
+    <form method="dialog" class="actions"><button autofocus>Cerrar</button></form>
+  </dialog>
+  <dialog id="installation" aria-labelledby="installation-title">
+    <h2 id="installation-title">Cómo instalar una extensión</h2>
+    <p class="description">La instalación se completa desde el gestor de extensiones del navegador.</p>
+    <ol class="dialog-list">
+      <li>Descarga el ZIP si aún no lo tienes y descomprímelo.</li>
+      <li>Abre el gestor de extensiones y activa <strong>Modo desarrollador</strong>.</li>
+      <li>Elige <strong>Cargar descomprimida</strong> y selecciona la carpeta que contiene <code>manifest.json</code>.</li>
+    </ol>
+    <p class="description">Para actualizar, reemplaza los archivos de la carpeta ya instalada y pulsa <strong>Recargar</strong> en el gestor de extensiones.</p>
+    <form method="dialog" class="actions"><button autofocus>Cerrar</button></form>
+  </dialog>
   <dialog id="downloads-dialog" aria-labelledby="downloads-dialog-title" aria-describedby="downloads-dialog-description">
     <h2 id="downloads-dialog-title">Seguimiento de descargas</h2>
     <p id="downloads-dialog-description" class="description">Opcionalmente, el launcher puede reconocer los ZIP descargados. Para ello, el navegador solicitará acceso a tu historial de descargas. Puedes usar la tienda sin concederlo y retirar el permiso cuando quieras.</p>

@@ -5,11 +5,12 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 
-test("home keeps update controls without the removed resource notice", () => {
+test("launcher update controls appear in settings", () => {
   const html = fs.readFileSync("launcher/popup/popup.html", "utf8");
   assert.doesNotMatch(html, /Uso de recursos|administrador de tareas/i);
-  assert.match(html, /id="launcher-update"/);
-  assert.match(html, /id="check-updates"/);
+  const home = html.split('<section id="library"')[0];
+  assert.doesNotMatch(home, /id="(?:launcher-update|check-updates)"/);
+  assert.match(html, /id="settings"[\s\S]*id="launcher-update"[\s\S]*id="check-updates"/);
 });
 
 class Element {
@@ -38,7 +39,10 @@ async function settle() {
   for (let i = 0; i < 5; i++) await new Promise(setImmediate);
 }
 
-async function setup({ autoUpdates = true, failStorage = false, failWrite = false, initialPermission = false, denyPermission = false } = {}) {
+async function setup({
+  autoUpdates = true, failStorage = false, failWrite = false, initialPermission = false,
+  denyPermission = false, catalog = [], installed = [], existingUrl, releases = []
+} = {}) {
   const elements = new Map();
   const get = (selector) => {
     if (!elements.has(selector)) {
@@ -78,8 +82,8 @@ async function setup({ autoUpdates = true, failStorage = false, failWrite = fals
       request: async () => { requests++; permission = !denyPermission; return permission; },
       remove: async () => { permission = false; return true; }
     },
-    management: { getAll: async () => [] },
-    downloads: { search: async () => [] }
+    management: { getAll: async () => installed },
+    downloads: { search: async ({ url }) => url === existingUrl ? [{ id: 10, exists: true }] : [] }
   };
   const context = vm.createContext({
     chrome, URL, AbortController,
@@ -90,9 +94,9 @@ async function setup({ autoUpdates = true, failStorage = false, failWrite = fals
       createElement: () => new Element()
     },
     fetch: async (url) => {
-      if (url === "catalog.json") return { ok: true, json: async () => [] };
+      if (url === "catalog.json") return { ok: true, json: async () => catalog };
       networkChecks++;
-      return { ok: true, json: async () => [] };
+      return { ok: true, json: async () => releases };
     }
   });
   vm.runInContext(fs.readFileSync("launcher/popup/releases.js", "utf8"), context);
@@ -135,12 +139,13 @@ test("downloads permission is optional and requested only on approval", async ()
   app.tabs[2].dispatch("click");
   assert.equal(app.get("#downloads-dialog").open, false);
   assert.equal(app.requests(), 0);
+  app.tabs[3].dispatch("click");
   app.get("#downloads-button").dispatch("click");
   assert.equal(app.get("#downloads-dialog").open, true);
   app.get("#downloads-dismiss").dispatch("click");
   assert.equal(app.get("#downloads-dialog").open, false);
   app.tabs[0].dispatch("click");
-  app.tabs[2].dispatch("click");
+  app.tabs[3].dispatch("click");
   assert.equal(app.get("#downloads-dialog").open, false);
   app.get("#downloads-button").dispatch("click");
   assert.equal(app.get("#downloads-dialog").open, true);
@@ -168,23 +173,24 @@ test("a successful retry clears a storage error", async () => {
 
 test("a manually dismissed dialog does not reopen automatically", async () => {
   const app = await setup({ autoUpdates: false, initialPermission: true });
-  app.tabs[2].dispatch("click");
+  app.tabs[3].dispatch("click");
   app.get("#downloads-button").dispatch("click");
   await settle();
   app.get("#downloads-button").dispatch("click");
   app.get("#downloads-dismiss").dispatch("click");
   app.tabs[0].dispatch("click");
-  app.tabs[2].dispatch("click");
+  app.tabs[3].dispatch("click");
   assert.equal(app.get("#downloads-dialog").open, false);
 });
 
 test("denied download permission leaves the store and library usable", async () => {
   const app = await setup({ autoUpdates: false, denyPermission: true });
-  app.tabs[2].dispatch("click");
+  app.tabs[3].dispatch("click");
   app.get("#downloads-button").dispatch("click");
   app.get("#downloads-allow").dispatch("click");
   await settle();
   assert.equal(app.requests(), 1);
+  app.tabs[2].dispatch("click");
   assert.equal(app.get("#store").hidden, false);
   app.tabs[1].dispatch("click");
   assert.equal(app.get("#library").hidden, false);
@@ -192,10 +198,74 @@ test("denied download permission leaves the store and library usable", async () 
   assert.match(app.get("#downloads-button").textContent, /Activar/);
 });
 
-test("download tracking control is in the store near installation instructions", () => {
+test("download tracking appears only under launcher permissions", () => {
   const html = fs.readFileSync("launcher/popup/popup.html", "utf8");
-  const library = html.match(/<section id="library"[\s\S]*?<\/section>/)[0];
-  const store = html.match(/<section id="store"[\s\S]*?<\/section>/)[0];
-  assert.doesNotMatch(library, /id="downloads-button"/);
-  assert.match(store, /id="downloads-button"[\s\S]*id="installation"/);
+  const beforeSettings = html.split('<section id="settings"')[0];
+  assert.doesNotMatch(beforeSettings, /id="downloads-button"/);
+  assert.match(html, /id="permissions-title"[\s\S]*id="downloads-button"/);
+});
+
+function findText(element, text) {
+  if (element.textContent === text) return element;
+  for (const child of element.children) {
+    const found = findText(child, text);
+    if (found) return found;
+  }
+}
+
+test("the store distinguishes available, downloaded and installed extensions", async () => {
+  const [entry] = require("../launcher/catalog.json");
+  const defaults = { autoUpdates: false, catalog: [entry], initialPermission: true };
+  const available = await setup(defaults);
+  assert.ok(findText(available.get("#store-list"), "Descargar ZIP"));
+  assert.ok(findText(available.get("#library-list"), "Explorar tienda"));
+
+  const downloaded = await setup({ ...defaults, existingUrl: entry.downloadUrl });
+  const store = downloaded.get("#store-list");
+  assert.ok(findText(store, "Pendiente de instalar."));
+  assert.equal(findText(store, "Descargar ZIP"), undefined);
+  assert.equal(findText(downloaded.get("#library-list"), "Explorar tienda"), undefined);
+  downloaded.tabs[2].dispatch("click");
+  findText(store, "Cómo instalar").dispatch("click");
+  assert.equal(downloaded.get("#installation").open, true);
+  assert.equal(downloaded.get("#store").hidden, false);
+
+  const installed = await setup({
+    ...defaults, existingUrl: entry.downloadUrl, installed: [{ id: entry.id, enabled: false, version: entry.version }]
+  });
+  assert.ok(findText(installed.get("#home-installed"), "Desactivada"));
+  assert.ok(findText(installed.get("#store-list"), "Instalada"));
+  assert.ok(findText(installed.get("#store-list"), "Ver en Mis extensiones"));
+  assert.equal(findText(installed.get("#store-list"), "Descargar ZIP"), undefined);
+  findText(installed.get("#library-list"), "Funciones").dispatch("click");
+  assert.equal(installed.get("#features-dialog").open, true);
+  assert.ok(findText(installed.get("#features-list"), entry.features[0]));
+});
+
+test("a newer ZIP is available in the library when only the older ZIP was downloaded", async () => {
+  const [entry] = require("../launcher/catalog.json");
+  const filename = `${entry.releaseName}-1.0.0-chrome.zip`;
+  const latestUrl = `https://github.com/Juankyyy/jk-extensions/releases/download/v1.0.0/${filename}`;
+  const defaults = {
+    catalog: [entry], initialPermission: true,
+    releases: [{
+      tag_name: "v1.0.0", draft: false, prerelease: false,
+      assets: [{ name: filename, state: "uploaded", browser_download_url: latestUrl }]
+    }]
+  };
+  const older = await setup({ ...defaults, existingUrl: entry.downloadUrl });
+  const store = older.get("#store-list");
+  assert.ok(findText(store, "Hay un ZIP más reciente: 1.0.0"));
+  assert.ok(findText(store, "Ver en Mis extensiones"));
+  assert.equal(findText(store, "Descargar versión nueva"), undefined);
+  assert.equal(findText(older.get("#library-list"), "Descargar versión nueva").href, latestUrl);
+
+  const current = await setup({ ...defaults, existingUrl: latestUrl });
+  assert.equal(findText(current.get("#library-list"), "Descargar versión nueva"), undefined);
+
+  const unknownVersion = await setup({
+    ...defaults, catalog: [{ ...entry, version: undefined }], existingUrl: entry.downloadUrl
+  });
+  assert.ok(findText(unknownVersion.get("#store-list"), "Última versión publicada: 1.0.0"));
+  assert.equal(findText(unknownVersion.get("#library-list"), "Descargar versión publicada").href, latestUrl);
 });

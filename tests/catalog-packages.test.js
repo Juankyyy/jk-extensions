@@ -23,5 +23,8 @@ test("catalog entries match the packaged extension versions and stable IDs", () 
     assert.equal(entry.version, manifest.version);
     assert.equal(entry.downloadUrl,
       `https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.2/${entry.releaseName}-${manifest.version}-chrome.zip`);
+    const bundledIcon = readFileSync(join(__dirname, `../launcher/icons/${entry.releaseName}.png`));
+    const officialIcon = readFileSync(join(__dirname, `../extensions/${entry.releaseName}/icons/icon-48.png`));
+    assert.deepEqual(bundledIcon, officialIcon);
   }
 });

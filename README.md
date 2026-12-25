@@ -31,7 +31,7 @@ JK Launcher brings the project catalog together in one popup:
   active extension's settings when available.
 - **Store**: find download links and manual installation instructions for extensions in
   the catalog.
-- **Settings**: choose whether to check for updates when opening the launcher.
+- **Settings**: check for updates, configure automatic checks and manage download tracking.
 - **Updates**: by default, opening the popup checks GitHub for stable releases of the launcher and
   catalog extensions. You can disable this in Settings or check manually. There is no background
   polling, and installations and updates remain manual.
@@ -83,8 +83,8 @@ the browser's extension manager.
   installed extensions to identify catalog entries and lets you enable or disable them
   when you choose. If the query fails, their state is shown as unchecked rather than
   assumed.
-- **Downloads (`downloads`)** is optional and can be granted or removed in the launcher's
-  **Tienda** tab. It gives access to the browser's download history; the launcher searches
+- **Downloads (`downloads`)** is optional and can be granted or removed under
+  **Ajustes → Permisos**. It gives access to the browser's download history; the launcher searches
   for completed downloads matching catalog or latest release URLs. It does not scan folders, and the browser's
   information about whether a downloaded file still exists may be out of date.
 - Each extension's settings belong to that extension and are stored locally. The

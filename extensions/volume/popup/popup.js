@@ -1,5 +1,29 @@
 import { DEFAULT_LIMIT, NORMAL_LEVEL } from "../levels.js";
 
+const { t, text } = startLanguage({
+  "Settings": "Ajustes",
+  "Current tab": "Pestaña actual",
+  "Loading…": "Cargando…",
+  "Volume": "Volumen",
+  "Reset to 100%": "Restablecer al 100 %",
+  "Tabs playing audio or adjusted": "Pestañas con audio o ajustadas",
+  "Looking for tabs…": "Buscando pestañas…",
+  "Could not open the tab.": "No se pudo abrir la pestaña.",
+  "Untitled tab": "Pestaña sin título",
+  "Current · {level}": "Actual · {level}",
+  "No tabs are playing audio or have active adjustments.": "No hay pestañas con audio ni ajustes activos.",
+  "Could not load the list of tabs.": "No se pudo consultar la lista de pestañas.",
+  "Could not load the current volume.": "No se pudo consultar el volumen actual.",
+  "Applying…": "Aplicando…",
+  "Original volume restored.": "Volumen original restaurado.",
+  "Volume set to {level}.": "Volumen ajustado al {level}.",
+  "Could not adjust the audio. Reopen the popup on that tab and try again.": "No se pudo ajustar el audio. Vuelve a abrir el popup en esa pestaña e inténtalo de nuevo.",
+  "Could not open settings.": "No se pudieron abrir los ajustes.",
+  "No tab is available.": "No hay una pestaña disponible.",
+  "Could not load the current tab.": "No se pudo consultar la pestaña actual.",
+  "Reopen the popup to try again.": "Vuelve a abrir el popup para intentarlo de nuevo.",
+});
+
 const settings = document.querySelector("#settings");
 const title = document.querySelector("#tab-title");
 const controlPanel = document.querySelector(".control");
@@ -31,9 +55,21 @@ const colorStops = [
   [DEFAULT_LIMIT, "--volume-red"],
 ];
 
-function showStatus(message, error = false) {
-  status.textContent = message;
+function showStatus(message, error = false, values) {
+  text(status, message, values);
   status.classList.toggle("error", error);
+}
+
+function showTabTitle(element, tabTitle, fallback = "Untitled tab") {
+  if (tabTitle) {
+    delete element.dataset.message;
+    delete element.dataset.tooltip;
+    element.textContent = tabTitle;
+  } else {
+    text(element, fallback);
+    element.dataset.tooltip = fallback;
+  }
+  element.title = tabTitle || t(fallback);
 }
 
 function volumeColor(level) {
@@ -86,7 +122,7 @@ async function focusTab(tab) {
     await chrome.windows.update(tab.windowId, { focused: true });
     window.close();
   } catch {
-    showStatus("No se pudo abrir la pestaña.", true);
+    showStatus("Could not open the tab.", true);
     refreshList();
   }
 }
@@ -100,15 +136,13 @@ function tabRow(tab) {
 
   content.className = "tab-row";
   name.className = "tab-name";
-  name.textContent = tab.title || "Pestaña sin título";
-  name.title = name.textContent;
+  showTabTitle(name, tab.title);
   label.className = "tab-level";
-  label.textContent = current
-    ? `Actual · ${percent(level)}`
-    : percent(sessions.get(tab.id) ?? NORMAL_LEVEL);
   if (current) {
+    text(label, "Current · {level}", { level: percent(level) });
     content.classList.add("current");
   } else {
+    label.textContent = percent(sessions.get(tab.id) ?? NORMAL_LEVEL);
     content.type = "button";
     content.addEventListener("click", () => focusTab(tab));
   }
@@ -130,12 +164,12 @@ async function refreshList() {
       if (tab) tabs.set(tab.id, tab);
     }
     list.replaceChildren(...Array.from(tabs.values(), tabRow));
-    empty.textContent = "No hay pestañas con audio ni ajustes activos.";
+    text(empty, "No tabs are playing audio or have active adjustments.");
     empty.hidden = tabs.size > 0;
   } catch {
     if (version !== listRequest) return;
     list.replaceChildren();
-    empty.textContent = "No se pudo consultar la lista de pestañas.";
+    text(empty, "Could not load the list of tabs.");
     empty.hidden = false;
   }
 }
@@ -153,7 +187,7 @@ async function refreshState() {
     renderControls();
     refreshList();
   } catch {
-    if (version === stateRequest) showStatus("No se pudo consultar el volumen actual.", true);
+    if (version === stateRequest) showStatus("Could not load the current volume.", true);
   }
 }
 
@@ -164,12 +198,13 @@ async function applyLevel(next, control) {
   renderControls();
   showLevel(next);
   slider.value = String(next);
-  showStatus("Aplicando…");
+  showStatus("Applying…");
   try {
     readState(await request("set", { tabId, level: next }));
-    showStatus(level === NORMAL_LEVEL ? "Volumen original restaurado." : `Volumen ajustado al ${percent(level)}.`);
+    if (level === NORMAL_LEVEL) showStatus("Original volume restored.");
+    else showStatus("Volume set to {level}.", false, { level: percent(level) });
   } catch {
-    showStatus("No se pudo ajustar el audio. Vuelve a abrir el popup en esa pestaña e inténtalo de nuevo.", true);
+    showStatus("Could not adjust the audio. Reopen the popup on that tab and try again.", true);
     refreshPending = true;
   } finally {
     saving = false;
@@ -193,7 +228,7 @@ settings.addEventListener("click", async () => {
     await chrome.runtime.openOptionsPage();
     window.close();
   } catch {
-    showStatus("No se pudieron abrir los ajustes.", true);
+    showStatus("Could not open settings.", true);
   }
 });
 
@@ -205,21 +240,19 @@ async function initialize() {
     ]);
     tabId = tab?.id;
     loaded = Number.isInteger(tabId) && tabId >= 0;
-    title.textContent = tab?.title || (loaded ? "Pestaña sin título" : "No hay una pestaña disponible.");
-    title.title = title.textContent;
+    showTabTitle(title, tab?.title, loaded ? "Untitled tab" : "No tab is available.");
     readState(state);
     renderControls();
   } catch {
-    title.textContent = "No se pudo consultar la pestaña actual.";
-    showStatus("Vuelve a abrir el popup para intentarlo de nuevo.", true);
+    showTabTitle(title, null, "Could not load the current tab.");
+    showStatus("Reopen the popup to try again.", true);
   }
   refreshList();
 }
 
 chrome.tabs.onUpdated.addListener((id, change) => {
   if (id === tabId && "title" in change) {
-    title.textContent = change.title || "Pestaña sin título";
-    title.title = title.textContent;
+    showTabTitle(title, change.title);
   }
   if ("audible" in change || "title" in change) refreshList();
 });

@@ -1,71 +1,82 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JK Launcher</title>
   <link rel="stylesheet" href="popup.css">
   <script src="releases.js" defer></script>
+  <script src="language.js" defer></script>
   <script src="popup.js" defer></script>
 </head>
 <body>
   <header class="header">
     <img class="logo" src="../icons/icon-128.png" alt="" width="40" height="40">
-    <div><h1>JK Launcher</h1><p class="muted">Gestiona tus extensiones</p></div>
+    <div><h1>JK Launcher</h1><p class="muted" data-message="Manage your extensions">Manage your extensions</p></div>
   </header>
-  <nav class="tabs" role="tablist" aria-label="Secciones">
-    <button id="tab-home" role="tab" aria-controls="home" aria-selected="true" type="button">Inicio</button>
-    <button id="tab-library" role="tab" aria-controls="library" aria-selected="false" tabindex="-1" type="button">Extensiones</button>
-    <button id="tab-store" role="tab" aria-controls="store" aria-selected="false" tabindex="-1" type="button">Tienda</button>
-    <button id="tab-settings" role="tab" aria-controls="settings" aria-selected="false" tabindex="-1" type="button">Ajustes</button>
+  <nav class="tabs" role="tablist" data-label="Sections" aria-label="Sections">
+    <button id="tab-home" role="tab" aria-controls="home" aria-selected="true" type="button" data-message="Home">Home</button>
+    <button id="tab-library" role="tab" aria-controls="library" aria-selected="false" tabindex="-1" type="button" data-message="Extensions">Extensions</button>
+    <button id="tab-store" role="tab" aria-controls="store" aria-selected="false" tabindex="-1" type="button" data-message="Store">Store</button>
+    <button id="tab-settings" role="tab" aria-controls="settings" aria-selected="false" tabindex="-1" type="button" data-message="Settings">Settings</button>
   </nav>
   <main>
     <div id="message" role="status" aria-live="polite"></div>
-    <button id="retry" type="button" hidden>Reintentar</button>
+    <button id="retry" type="button" data-message="Retry" hidden>Retry</button>
     <section id="home" role="tabpanel" aria-labelledby="tab-home">
-      <h2>Resumen</h2>
-      <p class="muted">Tus extensiones de un vistazo</p>
+      <h2 data-message="Overview">Overview</h2>
+      <p class="muted" data-message="Your extensions at a glance">Your extensions at a glance</p>
       <div class="stats">
-        <div class="stat"><span>En el catálogo</span><strong id="available-count">—</strong></div>
-        <div class="stat"><span>Instaladas</span><strong id="installed-count">—</strong></div>
-        <div class="stat"><span>Activas</span><strong id="active-count">—</strong></div>
-        <div class="stat"><span>Desactivadas</span><strong id="disabled-count">—</strong></div>
+        <div class="stat"><span data-message="In the catalog">In the catalog</span><strong id="available-count">—</strong></div>
+        <div class="stat"><span data-message="Installed extensions">Installed extensions</span><strong id="installed-count">—</strong></div>
+        <div class="stat"><span data-message="Enabled">Enabled</span><strong id="active-count">—</strong></div>
+        <div class="stat"><span data-message="Disabled">Disabled</span><strong id="disabled-count">—</strong></div>
       </div>
-      <div class="section-heading"><h3>Instaladas</h3><button class="text-button" type="button" data-go="library">Ver extensiones</button></div>
+      <div class="section-heading"><h3 data-message="Installed extensions">Installed extensions</h3><button class="text-button" type="button" data-go="library" data-message="View extensions">View extensions</button></div>
       <div id="home-installed" class="list"></div>
     </section>
     <section id="library" role="tabpanel" aria-labelledby="tab-library" hidden>
-      <h2>Mis extensiones</h2>
-      <p class="muted intro">Gestiona tus extensiones y termina de instalar tus descargas.</p>
+      <h2 data-message="My extensions">My extensions</h2>
+      <p class="muted intro" data-message="Manage your extensions and finish installing your downloads.">Manage your extensions and finish installing your downloads.</p>
       <div id="library-list" class="list"></div>
     </section>
     <section id="store" role="tabpanel" aria-labelledby="tab-store" hidden>
       <div class="section-heading">
-        <h2>Tienda</h2>
-        <button id="installation-help" type="button">Cómo instalar</button>
+        <h2 data-message="Store">Store</h2>
+        <button id="installation-help" type="button" data-message="How to install">How to install</button>
       </div>
-      <p class="muted intro">Descubre y descarga las extensiones disponibles.</p>
+      <p class="muted intro" data-message="Discover and download available extensions.">Discover and download available extensions.</p>
       <div id="store-list" class="list"></div>
     </section>
     <section id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
-      <h2>Ajustes del launcher</h2>
-      <p class="muted intro">Configura las preferencias del launcher.</p>
+      <h2 data-message="Launcher settings">Launcher settings</h2>
+      <p class="muted intro" data-message="Configure your launcher preferences.">Configure your launcher preferences.</p>
       <div class="list settings-list">
         <section class="card" aria-labelledby="updates-title">
-          <h3 id="updates-title">Actualizaciones de JK Launcher</h3>
+          <h3 id="updates-title" data-message="JK Launcher updates">JK Launcher updates</h3>
           <div id="launcher-update" aria-live="polite"></div>
-          <label class="setting"><input id="auto-updates" type="checkbox" disabled> <strong>Buscar actualizaciones al abrir JK Launcher</strong></label>
-          <p class="description">Consulta GitHub al abrir el launcher. Puedes comprobar las versiones manualmente en cualquier momento.</p>
-          <div class="actions"><button id="check-updates" type="button">Comprobar actualizaciones</button></div>
+          <label class="setting"><input id="auto-updates" type="checkbox" disabled> <strong data-message="Check for updates when opening JK Launcher">Check for updates when opening JK Launcher</strong></label>
+          <p class="description" data-message="Checks GitHub when you open the launcher. You can also check for updates manually at any time.">Checks GitHub when you open the launcher. You can also check for updates manually at any time.</p>
+          <div class="actions"><button id="check-updates" type="button">Check for updates</button></div>
         </section>
         <section class="card" aria-labelledby="permissions-title">
-          <h3 id="permissions-title">Permisos</h3>
+          <h3 id="permissions-title" data-message="Permissions">Permissions</h3>
           <div class="section-heading permission-heading">
-            <h4>Seguimiento de descargas</h4>
-            <span class="status" id="downloads-status" role="status">Sin comprobar</span>
+            <h4 data-message="Download tracking">Download tracking</h4>
+            <span class="status" id="downloads-status" role="status">Not checked</span>
           </div>
-          <p class="description">Permite consultar el historial de descargas del navegador para reconocer los ZIP del catálogo. Es opcional.</p>
-          <div class="actions"><button id="downloads-button" type="button">Comprobar permiso</button></div>
+          <p class="description" data-message="Optionally checks the browser’s download history for ZIP files from the catalog.">Optionally checks the browser’s download history for ZIP files from the catalog.</p>
+          <div class="actions"><button id="downloads-button" type="button">Check permission</button></div>
+        </section>
+        <section class="card" aria-labelledby="language-title">
+          <div class="section-heading">
+            <h3 id="language-title"><label for="language" data-message="Language">Language</label></h3>
+            <select id="language" aria-describedby="language-description" disabled>
+              <option value="en" lang="en">English</option>
+              <option value="es" lang="es">Español</option>
+            </select>
+          </div>
+          <p id="language-description" class="description" data-message="Applies to JK Launcher and all JK extensions that support this setting.">Applies to JK Launcher and all JK extensions that support this setting.</p>
         </section>
       </div>
     </section>
@@ -73,25 +84,25 @@
   <dialog id="features-dialog" aria-labelledby="features-title">
     <div class="dialog-header" id="features-heading"></div>
     <ul class="dialog-list" id="features-list"></ul>
-    <form method="dialog" class="actions"><button autofocus>Cerrar</button></form>
+    <form method="dialog" class="actions"><button autofocus data-message="Close">Close</button></form>
   </dialog>
   <dialog id="installation" aria-labelledby="installation-title">
-    <h2 id="installation-title">Cómo instalar una extensión</h2>
-    <p class="description">La instalación se completa desde el gestor de extensiones del navegador.</p>
+    <h2 id="installation-title" data-message="How to install an extension">How to install an extension</h2>
+    <p class="description" data-message="Finish the installation in the browser’s extension manager.">Finish the installation in the browser’s extension manager.</p>
     <ol class="dialog-list">
-      <li>Descarga el ZIP si aún no lo tienes y descomprímelo.</li>
-      <li>Abre el gestor de extensiones y activa <strong>Modo desarrollador</strong>.</li>
-      <li>Elige <strong>Cargar descomprimida</strong> y selecciona la carpeta que contiene <code>manifest.json</code>.</li>
+      <li data-message="Download the ZIP if you don’t have it yet and unzip it.">Download the ZIP if you don’t have it yet and unzip it.</li>
+      <li><span data-message="Open the extension manager and turn on">Open the extension manager and turn on</span> <strong data-message="Developer mode">Developer mode</strong>.</li>
+      <li><span data-message="Choose">Choose</span> <strong data-message="Load unpacked">Load unpacked</strong> <span data-message="and select the folder containing">and select the folder containing</span> <code>manifest.json</code>.</li>
     </ol>
-    <p class="description">Para actualizar, reemplaza los archivos de la carpeta ya instalada y pulsa <strong>Recargar</strong> en el gestor de extensiones.</p>
-    <form method="dialog" class="actions"><button autofocus>Cerrar</button></form>
+    <p class="description"><span data-message="To update, replace the files in the installed folder and select">To update, replace the files in the installed folder and select</span> <strong data-message="Reload">Reload</strong> <span data-message="in the extension manager.">in the extension manager.</span></p>
+    <form method="dialog" class="actions"><button autofocus data-message="Close">Close</button></form>
   </dialog>
   <dialog id="downloads-dialog" aria-labelledby="downloads-dialog-title" aria-describedby="downloads-dialog-description">
-    <h2 id="downloads-dialog-title">Seguimiento de descargas</h2>
-    <p id="downloads-dialog-description" class="description">Opcionalmente, el launcher puede reconocer los ZIP descargados. Para ello, el navegador solicitará acceso a tu historial de descargas. Puedes usar la tienda sin concederlo y retirar el permiso cuando quieras.</p>
+    <h2 id="downloads-dialog-title" data-message="Download tracking">Download tracking</h2>
+    <p id="downloads-dialog-description" class="description" data-message="The launcher can recognize downloaded ZIP files. The browser will ask to access your download history. You can use the store without granting access and remove it at any time.">The launcher can recognize downloaded ZIP files. The browser will ask to access your download history. You can use the store without granting access and remove it at any time.</p>
     <div class="actions">
-      <button id="downloads-allow" class="primary" type="button">Activar seguimiento</button>
-      <button id="downloads-dismiss" type="button">Continuar sin seguimiento</button>
+      <button id="downloads-allow" class="primary" type="button" data-message="Enable tracking">Enable tracking</button>
+      <button id="downloads-dismiss" type="button" data-message="Continue without tracking">Continue without tracking</button>
     </div>
   </dialog>
 </body>

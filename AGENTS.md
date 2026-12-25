@@ -7,7 +7,7 @@ Consulta [`spec.md`](spec.md) para conocer el alcance del proyecto y las decisio
 - Escribe `AGENTS.md` y `spec.md` en español.
 - Usa inglés para el resto de la documentación, el código, los comentarios, los mensajes internos, los commits, las notas de publicación y el resto del contenido relacionado con Git.
 - Mantén las conversaciones con el usuario en español.
-- Por ahora, conserva en español la interfaz visible del launcher y de las extensiones, incluidos los mensajes visibles. Las descripciones de los manifiestos que muestra el navegador se escriben en inglés.
+- Mantén la interfaz del launcher y de las extensiones disponible en inglés (predeterminado) y en español, incluidos los mensajes visibles y las etiquetas de accesibilidad. Las descripciones de los manifiestos que muestra el navegador se escriben en inglés.
 - En la interfaz y en las conversaciones, utiliza «el navegador» en lugar de nombres de navegadores cuando no sean imprescindibles. En la documentación técnica, utiliza «Chromium» cuando corresponda, sin afirmar compatibilidad no verificada.
 
 ## Gestiona la rama de trabajo

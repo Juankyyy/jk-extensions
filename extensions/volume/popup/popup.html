@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JK Volume</title>
   <link rel="stylesheet" href="../ui.css">
   <link rel="stylesheet" href="popup.css">
+  <script src="../language.js" defer></script>
   <script type="module" src="popup.js"></script>
 </head>
 <body>
@@ -19,15 +20,15 @@
         <path d="M4 7h5m4 0h7M4 17h9m4 0h3"/>
         <circle cx="11" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>
       </svg>
-      Ajustes
+      <span data-message="Settings">Settings</span>
     </button>
   </header>
   <main>
     <section class="control" aria-labelledby="tab-heading">
-      <h2 id="tab-heading" class="eyebrow">Pestaña actual</h2>
-      <p id="tab-title">Cargando…</p>
+      <h2 id="tab-heading" class="eyebrow" data-message="Current tab">Current tab</h2>
+      <p id="tab-title" data-message="Loading…">Loading…</p>
       <div class="level">
-        <label for="slider">Volumen</label>
+        <label for="slider" data-message="Volume">Volume</label>
         <span id="value" aria-hidden="true">—</span>
       </div>
       <div class="slider-control">
@@ -43,13 +44,13 @@
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 11a8 8 0 1 1 2 6m-2-12v6h6"/>
         </svg>
-        Restablecer al 100 %
+        <span data-message="Reset to 100%">Reset to 100%</span>
       </button>
     </section>
     <p id="status" role="status"></p>
     <section aria-labelledby="list-heading">
-      <h2 id="list-heading" class="eyebrow">Pestañas con audio o ajustadas</h2>
-      <p id="empty" class="muted">Buscando pestañas…</p>
+      <h2 id="list-heading" class="eyebrow" data-message="Tabs playing audio or adjusted">Tabs playing audio or adjusted</h2>
+      <p id="empty" class="muted" data-message="Looking for tabs…">Looking for tabs…</p>
       <ul id="tabs"></ul>
     </section>
   </main>

@@ -19,6 +19,10 @@
     "default_popup": "popup/popup.html"
   },
   "permissions": ["management", "storage"],
+  "background": { "service_worker": "service-worker.js" },
+  "externally_connectable": {
+    "ids": ["ehmbjelcplelkiccianbjhacmopccfmf", "goabjegimpnbakimpppjeoggmhihclhb"]
+  },
   "host_permissions": ["https://api.github.com/"],
   "optional_permissions": ["downloads"]
 }

@@ -19,22 +19,24 @@ tasks. **JK Launcher** is the recommended way to discover and manage them.
 
 The project currently targets the Chromium extension platform. Compatibility with
 individual browsers has not necessarily been verified. Firefox is a future goal, not
-a supported browser yet. The launcher interface is currently in Spanish.
+a supported browser yet.
 
 ## ✨ JK Launcher
 
 JK Launcher brings the project catalog together in one popup:
 
-- **Overview**: see how many catalog extensions are available, installed, active or
+- **Home**: see how many catalog extensions are available, installed, active or
   disabled.
-- **Library**: check catalog extensions and enable or disable installed ones. Open an
+- **Extensions**: check catalog extensions and enable or disable installed ones. Open an
   active extension's settings when available.
 - **Store**: find download links and manual installation instructions for extensions in
   the catalog.
-- **Settings**: check for updates, configure automatic checks and manage download tracking.
+- **Settings**: choose the interface language, check for updates, configure automatic checks and manage download tracking.
 - **Updates**: by default, opening the popup checks GitHub for stable releases of the launcher and
   catalog extensions. You can disable this in Settings or check manually. There is no background
   polling, and installations and updates remain manual.
+
+The launcher and compatible JK extensions default to English. Choose **Settings → Language → Español** in JK Launcher to switch them to Spanish. When using an extension on its own, choose the language in that extension’s settings.
 
 ## 🧩 Extensions
 
@@ -61,9 +63,9 @@ Lightweight improvements for YouTube.
 2. Open the browser's extension manager and turn on **Developer mode**.
 3. Select **Load unpacked** and choose the extracted folder containing `manifest.json`.
    Keep that folder for the browser to use.
-4. Open **JK Launcher** from the browser's extensions toolbar. Use **Tienda** to find
+4. Open **JK Launcher** from the browser's extensions toolbar. Use **Store** (**Tienda**) to find
    extensions and download their ZIPs, then load each one manually using the same
-   steps. Use **Extensiones** to enable or disable installed extensions and
+   steps. Use **Extensions** (**Extensiones**) to enable or disable installed extensions and
    open their settings when available.
 
 The browser may display a permission warning when the launcher is installed or updated.
@@ -84,15 +86,13 @@ the browser's extension manager.
   when you choose. If the query fails, their state is shown as unchecked rather than
   assumed.
 - **Downloads (`downloads`)** is optional and can be granted or removed under
-  **Ajustes → Permisos**. It gives access to the browser's download history; the launcher searches
+  **Settings → Permissions**. It gives access to the browser's download history; the launcher searches
   for completed downloads matching catalog or latest release URLs. It does not scan folders, and the browser's
   information about whether a downloaded file still exists may be out of date.
-- Each extension's settings belong to that extension and are stored locally. The
-  launcher reads its data while its popup is open; it has no content scripts, service
-  worker or periodic background polling.
+- Each extension’s settings are stored locally. The launcher’s service worker shares the language preference with supported JK extensions on request and when it changes. The launcher has no content scripts or periodic background polling.
 - **GitHub API access** is used while the popup is open to check public releases.
   If the check fails, the store still offers its bundled catalog link, which may be old.
-- **Storage (`storage`)** keeps the launcher's automatic update-check preference locally.
+- **Storage (`storage`)** keeps the launcher’s language and automatic update-check preferences locally.
 
 ## 🛠️ For developers
 

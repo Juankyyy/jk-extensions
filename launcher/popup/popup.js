@@ -6,6 +6,7 @@ const retryButton = document.querySelector("#retry");
 const downloadsButton = document.querySelector("#downloads-button");
 const checkUpdatesButton = document.querySelector("#check-updates");
 const autoUpdatesInput = document.querySelector("#auto-updates");
+const languageInput = document.querySelector("#language");
 const downloadsDialog = document.querySelector("#downloads-dialog");
 const downloadsAllow = document.querySelector("#downloads-allow");
 const downloadsDismiss = document.querySelector("#downloads-dismiss");
@@ -25,9 +26,29 @@ let updates = new Map();
 let checkingUpdates = false;
 let updateController = null;
 let autoUpdates = null;
+let language = "en";
+let notice = "";
 
-function notify(text = "") {
-  message.textContent = text;
+function t(key, values) {
+  return translate(language, key, values);
+}
+
+function notify(key = "") {
+  notice = key;
+  message.textContent = t(notice);
+}
+
+function applyLanguage(selected) {
+  language = selected === "es" ? "es" : "en";
+  languageInput.value = language;
+  document.documentElement.lang = language;
+  for (const element of document.querySelectorAll("[data-message]")) {
+    element.textContent = t(element.dataset.message);
+  }
+  for (const element of document.querySelectorAll("[data-label]")) {
+    element.setAttribute("aria-label", t(element.dataset.label));
+  }
+  notify(notice);
 }
 
 function selectTab(name, focus = false) {
@@ -58,6 +79,12 @@ document.querySelectorAll("[data-go]").forEach((button) => {
   button.addEventListener("click", () => selectTab(button.dataset.go, true));
 });
 
+function validCatalogCopy(copy) {
+  return copy && typeof copy.description === "string" && copy.description.trim() &&
+    (copy.features === undefined || (Array.isArray(copy.features) &&
+      copy.features.every((feature) => typeof feature === "string" && feature.trim())));
+}
+
 function validateCatalog(data) {
   if (!Array.isArray(data)) throw new Error("The catalog must be an array.");
   const ids = new Set();
@@ -65,14 +92,13 @@ function validateCatalog(data) {
   const releaseNames = new Set();
   return data.map((entry) => {
     if (!entry || typeof entry.name !== "string" || !entry.name.trim() ||
-        typeof entry.description !== "string" || !entry.description.trim() ||
+        !validCatalogCopy(entry) || !validCatalogCopy(entry.es) ||
+        (entry.features?.length ?? 0) !== (entry.es.features?.length ?? 0) ||
         typeof entry.id !== "string" || !/^[a-p]{32}$/.test(entry.id) ||
         typeof entry.releaseName !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.releaseName) ||
         entry.releaseName === "launcher" || releaseNames.has(entry.releaseName) ||
         typeof entry.downloadUrl !== "string" ||
-        (entry.version !== undefined && (typeof entry.version !== "string" || !entry.version.trim())) ||
-        (entry.features !== undefined && (!Array.isArray(entry.features) ||
-          entry.features.some((feature) => typeof feature !== "string" || !feature.trim())))) {
+        (entry.version !== undefined && (typeof entry.version !== "string" || !entry.version.trim()))) {
       throw new Error("The catalog contains an invalid entry.");
     }
     const url = new URL(entry.downloadUrl);
@@ -84,22 +110,22 @@ function validateCatalog(data) {
     releaseNames.add(entry.releaseName);
     urls.add(url.href);
     return { ...entry, downloadUrl: url.href };
-  }).sort((a, b) => a.name.localeCompare(b.name, "es"));
+  });
 }
 
 function makeButton(label, handler, primary = false) {
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = label;
+  button.textContent = t(label);
   if (primary) button.className = "primary";
   button.addEventListener("click", handler);
   return button;
 }
 
-function makeDownload(entry, label = "Descargar ZIP") {
+function makeDownload(entry, label = "Download ZIP") {
   const link = document.createElement("a");
   link.className = "button primary";
-  link.textContent = label;
+  link.textContent = t(label);
   link.href = entry.downloadUrl;
   link.target = "_blank";
   link.rel = "noopener noreferrer";
@@ -200,21 +226,21 @@ async function checkUpdates() {
 }
 
 function updateDescription(result, currentVersion) {
-  if (checkingUpdates) return "Comprobando actualizaciones…";
-  if (!result) return "Actualizaciones sin comprobar.";
-  if (result.state === "error") return "No se pudo comprobar la versión publicada.";
-  if (result.state === "unpublished") return "No hay ninguna release estable publicada.";
-  if (!currentVersion) return `Última versión publicada: ${result.version}`;
+  if (checkingUpdates) return t("Checking for updates…");
+  if (!result) return t("Updates have not been checked.");
+  if (result.state === "error") return t("Could not check the published version.");
+  if (result.state === "unpublished") return t("No stable release has been published.");
   const comparison = Releases.compareVersions(result.version, currentVersion);
-  if (comparison === null) return "No se pudo comparar la versión instalada.";
-  if (comparison > 0) return `Actualización disponible: ${result.version}`;
-  return `Última versión publicada: ${result.version}`;
+  if (comparison === null) return t("Could not compare the installed version.");
+  return t(comparison > 0 ? "Update available: {version}" : "Latest published version: {version}", {
+    version: result.version,
+  });
 }
 
 async function refreshData() {
   const results = await Promise.allSettled([refreshManagement(), refreshDownloads()]);
   if (results.some((result) => result.status === "rejected") && !message.textContent) {
-    notify("No se pudieron consultar todos los datos. Vuelve a intentarlo.");
+    notify("Could not load all data. Try again.");
   }
 }
 
@@ -226,13 +252,13 @@ async function setEnabled(entry, enabled, button) {
     await chrome.management.setEnabled(entry.id, enabled);
     changed = true;
   } catch {
-    notify("No se pudo cambiar el estado. Comprueba la confirmación o las restricciones del navegador.");
+    notify("Could not change the status. Check the browser’s prompt or restrictions.");
   }
   try {
     await refreshManagement();
   } catch {
     managementKnown = false;
-    if (changed) notify("El estado cambió, pero no se pudo comprobar el resultado. Vuelve a abrir el launcher.");
+    if (changed) notify("The status changed, but could not be verified. Reopen the launcher.");
   }
   render();
   const card = Array.from(document.querySelectorAll("#library-list .card"))
@@ -244,16 +270,17 @@ async function openSettings(info) {
   try {
     await chrome.tabs.create({ url: info.optionsUrl });
   } catch {
-    notify("No se pudieron abrir los ajustes. Abre el gestor de extensiones del navegador y selecciona los detalles de la extensión.");
+    notify("Could not open settings. Open the browser’s extension manager and select the extension details.");
   }
 }
 
 function showFeatures(entry) {
-  const title = makeText("h2", `Funciones de ${entry.name}`);
+  const copy = language === "es" ? entry.es : entry;
+  const title = makeText("h2", t("{name} features", { name: entry.name }));
   title.id = "features-title";
   document.querySelector("#features-heading").replaceChildren(makeIcon(entry), title);
   document.querySelector("#features-list").replaceChildren(
-    ...entry.features.map((feature) => makeText("li", feature))
+    ...copy.features.map((feature) => makeText("li", feature))
   );
   showCardDialog(featuresDialog);
 }
@@ -284,7 +311,7 @@ function makeCardHeading(entry, label, state, compact = false) {
   heading.append(
     makeIcon(entry, compact ? 32 : 40),
     makeText(compact ? "span" : "h3", entry.name, "extension-name"),
-    makeText("span", label, `status ${state}`)
+    makeText("span", t(label), `status ${state}`)
   );
   return heading;
 }
@@ -295,6 +322,7 @@ function viewInLibrary(entry) {
 }
 
 function makeCard(entry, store = false) {
+  const copy = language === "es" ? entry.es : entry;
   const info = managementKnown ? installed.get(entry.id) : undefined;
   const download = downloadsKnown ? downloaded.get(entry.id) : undefined;
   const card = document.createElement("article");
@@ -302,21 +330,21 @@ function makeCard(entry, store = false) {
   card.dataset.id = entry.id;
   card.tabIndex = -1;
   const state = info ? (store || info.enabled ? "active" : "inactive") : download ? "pending" : "neutral";
-  const label = info ? (store ? "Instalada" : info.enabled ? "Activa" : "Desactivada")
-    : download ? "ZIP descargado" : managementKnown ? "Disponible" : "Sin comprobar";
+  const label = info ? (store ? "Installed" : info.enabled ? "Active" : "Inactive")
+    : download ? "ZIP downloaded" : managementKnown ? "Available" : "Not checked";
   if (store && info) card.className += " owned-card";
   if (download && !info) card.className += " pending-card";
-  card.append(makeCardHeading(entry, label, state), makeText("p", entry.description, "description"));
+  card.append(makeCardHeading(entry, label, state), makeText("p", copy.description, "description"));
   if (download && !info) {
-    card.append(makeText("p", managementKnown ? "Pendiente de instalar." : "Instalación sin comprobar.", "card-meta"));
+    card.append(makeText("p", t(managementKnown ? "Ready to install." : "Installation not checked."), "card-meta"));
   }
   const latest = updates.get(entry.releaseName);
   if (!store && info) {
-    card.append(makeText("p", `Versión instalada: ${info.version}`, "card-meta"));
+    card.append(makeText("p", t("Installed version: {version}", { version: info.version }), "card-meta"));
   }
   if (store && !info && !download && latest?.state !== "ok") {
-    const catalogVersion = entry.version ? `Versión del catálogo: ${entry.version}. ` : "";
-    card.append(makeText("p", `${catalogVersion}La descarga del catálogo puede no ser la última versión.`, "card-meta"));
+    const catalogVersion = entry.version ? t("Catalog version: {version}. ", { version: entry.version }) : "";
+    card.append(makeText("p", catalogVersion + t("The catalog download may not be the latest version."), "card-meta"));
   }
   const actions = document.createElement("div");
   actions.className = "actions";
@@ -327,101 +355,102 @@ function makeCard(entry, store = false) {
   const hasPublishedZip = !info && download && latest?.state === "ok" &&
     download.url !== latest.downloadUrl && (catalogComparison === null || catalogComparison > 0);
   if (hasUpdate) {
-    card.append(makeText("p", `Actualización disponible: ${latest.version}`, "card-meta update-label"));
+    card.append(makeText("p", t("Update available: {version}", { version: latest.version }), "card-meta update-label"));
   }
   if (hasPublishedZip) {
-    const label = catalogComparison > 0 ? "Hay un ZIP más reciente" : "Última versión publicada";
-    card.append(makeText("p", `${label}: ${latest.version}`, "card-meta update-label"));
+    const label = catalogComparison > 0 ? "A newer ZIP is available: {version}" : "Latest published version: {version}";
+    card.append(makeText("p", t(label, { version: latest.version }), "card-meta update-label"));
   }
   if (!store && info) {
-    if (info.enabled && info.optionsUrl) actions.append(makeButton("Ajustes", () => openSettings(info), true));
-    if (info.enabled && info.mayDisable) actions.append(makeButton("Desactivar", (event) => setEnabled(entry, false, event.currentTarget)));
-    if (!info.enabled && info.mayEnable !== false) actions.append(makeButton("Activar", (event) => setEnabled(entry, true, event.currentTarget), true));
-    if (hasUpdate && download?.url !== latest.downloadUrl) actions.append(makeDownload(latest, "Descargar actualización"));
-    if (hasUpdate || download) actions.append(makeButton("Cómo instalar", showInstallation));
+    if (info.enabled && info.optionsUrl) actions.append(makeButton("Settings", () => openSettings(info), true));
+    if (info.enabled && info.mayDisable) actions.append(makeButton("Disable", (event) => setEnabled(entry, false, event.currentTarget)));
+    if (!info.enabled && info.mayEnable !== false) actions.append(makeButton("Enable", (event) => setEnabled(entry, true, event.currentTarget), true));
+    if (hasUpdate && download?.url !== latest.downloadUrl) actions.append(makeDownload(latest, "Download update"));
+    if (hasUpdate || download) actions.append(makeButton("How to install", showInstallation));
   }
   if (!store && download) {
-    actions.append(makeButton("Mostrar en carpeta", () => chrome.downloads.show(download.id)));
-    if (!info) actions.append(makeButton("Cómo instalar", showInstallation, true));
+    actions.append(makeButton("Show in folder", () => chrome.downloads.show(download.id)));
+    if (!info) actions.append(makeButton("How to install", showInstallation, true));
     if (hasPublishedZip) {
-      actions.append(makeDownload(latest, catalogComparison > 0 ? "Descargar versión nueva" : "Descargar versión publicada"));
+      actions.append(makeDownload(latest, catalogComparison > 0 ? "Download newer version" : "Download published version"));
     }
   }
   if (store) {
     if (info) {
-      actions.append(makeButton("Ver en Mis extensiones", () => viewInLibrary(entry)));
+      actions.append(makeButton("View in My extensions", () => viewInLibrary(entry)));
     } else {
       if (!download) actions.append(makeDownload(latest?.state === "ok" ? latest : entry));
-      actions.append(makeButton("Cómo instalar", showInstallation, Boolean(download)));
-      if (hasPublishedZip) actions.append(makeButton("Ver en Mis extensiones", () => viewInLibrary(entry)));
+      actions.append(makeButton("How to install", showInstallation, Boolean(download)));
+      if (hasPublishedZip) actions.append(makeButton("View in My extensions", () => viewInLibrary(entry)));
     }
   }
-  if (entry.features?.length) actions.append(makeButton("Funciones", () => showFeatures(entry)));
+  if (copy.features?.length) actions.append(makeButton("Features", () => showFeatures(entry)));
   if (actions.childElementCount) card.append(actions);
   return card;
 }
 
 function render() {
+  const sortedEntries = [...entries].sort((a, b) => a.name.localeCompare(b.name, language));
   const launcherUpdate = document.querySelector("#launcher-update");
   const latestLauncher = updates.get("launcher");
   const launcherVersion = chrome.runtime.getManifest().version;
   launcherUpdate.replaceChildren(
-    makeText("p", `Versión instalada: ${launcherVersion}`, "description"),
+    makeText("p", t("Installed version: {version}", { version: launcherVersion }), "description"),
     makeText("p", updateDescription(latestLauncher, launcherVersion), "description")
   );
   if (latestLauncher?.state === "ok" && Releases.compareVersions(latestLauncher.version, launcherVersion) > 0) {
     const actions = document.createElement("div");
     actions.className = "actions";
-    actions.append(makeDownload(latestLauncher), makeButton("Cómo instalar", showInstallation));
+    actions.append(makeDownload(latestLauncher), makeButton("How to install", showInstallation));
     launcherUpdate.append(actions);
   }
   checkUpdatesButton.disabled = checkingUpdates;
-  checkUpdatesButton.textContent = checkingUpdates ? "Comprobando…" : "Comprobar actualizaciones";
-  const knownEntries = managementKnown ? entries.filter((entry) => installed.has(entry.id)) : [];
+  checkUpdatesButton.textContent = t(checkingUpdates ? "Checking…" : "Check for updates");
+  const knownEntries = managementKnown ? sortedEntries.filter((entry) => installed.has(entry.id)) : [];
   document.querySelector("#available-count").textContent = catalogLoaded ? entries.length : "—";
   document.querySelector("#installed-count").textContent = catalogLoaded && managementKnown ? knownEntries.length : "—";
   document.querySelector("#active-count").textContent = catalogLoaded && managementKnown ? knownEntries.filter((entry) => installed.get(entry.id).enabled).length : "—";
   document.querySelector("#disabled-count").textContent = catalogLoaded && managementKnown ? knownEntries.filter((entry) => !installed.get(entry.id).enabled).length : "—";
   const home = document.querySelector("#home-installed");
   home.replaceChildren();
-  if (!catalogLoaded) emptyList(home, "No se pudo consultar el catálogo.");
-  else if (!managementKnown) emptyList(home, "Sin comprobar. No se pudo consultar la gestión de extensiones; vuelve a abrir el launcher.");
-  else if (!knownEntries.length) emptyList(home, "Todavía no tienes extensiones del catálogo instaladas.");
+  if (!catalogLoaded) emptyList(home, t("Could not read the catalog."));
+  else if (!managementKnown) emptyList(home, t("Could not check installed extensions. Reopen the launcher to try again."));
+  else if (!knownEntries.length) emptyList(home, t("No project extensions are installed."));
   else knownEntries.forEach((entry) => {
     const row = document.createElement("div");
     row.className = "card compact-card";
     const enabled = installed.get(entry.id).enabled;
-    row.append(makeCardHeading(entry, enabled ? "Activa" : "Desactivada", enabled ? "active" : "inactive", true));
+    row.append(makeCardHeading(entry, enabled ? "Active" : "Inactive", enabled ? "active" : "inactive", true));
     home.append(row);
   });
 
   const library = document.querySelector("#library-list");
   library.replaceChildren();
-  const libraryEntries = entries.filter((entry) =>
+  const libraryEntries = sortedEntries.filter((entry) =>
     (managementKnown && installed.has(entry.id)) || (downloadsKnown && downloaded.has(entry.id)));
-  if (!catalogLoaded) emptyList(library, "No se pudo consultar el catálogo.");
-  else if (!entries.length) emptyList(library, "Aún no hay extensiones disponibles en el catálogo.");
+  if (!catalogLoaded) emptyList(library, t("Could not read the catalog."));
+  else if (!entries.length) emptyList(library, t("The catalog has no extensions yet."));
   else if (!libraryEntries.length) {
-    const text = managementKnown && downloadsKnown
-      ? "Todavía no tienes extensiones instaladas ni ZIP descargados."
-      : "No se encontraron extensiones entre los datos consultados.";
-    emptyList(library, text, makeButton("Explorar tienda", () => selectTab("store", true), true));
+    const text = t(managementKnown && downloadsKnown
+      ? "You have no installed extensions or downloaded ZIP files yet."
+      : "No extensions were found in the available data.");
+    emptyList(library, text, makeButton("Browse store", () => selectTab("store", true), true));
   }
   else libraryEntries.forEach((entry) => library.append(makeCard(entry)));
-  if (entries.length && !managementKnown) library.append(makeText("p", "Instalaciones sin comprobar. Vuelve a abrir el launcher para intentarlo de nuevo.", "muted"));
-  if (entries.length && !downloadsKnown) library.append(makeText("p", hasDownloads === false
-    ? "El seguimiento está desactivado. Puedes activarlo en Ajustes → Permisos."
-    : "Descargas sin comprobar. Revisa Ajustes → Permisos.", "muted"));
+  if (entries.length && !managementKnown) library.append(makeText("p", t("Installations have not been checked. Reopen the launcher to try again."), "muted"));
+  if (entries.length && !downloadsKnown) library.append(makeText("p", t(hasDownloads === false
+    ? "Download tracking is off. You can enable it in Settings → Permissions."
+    : "Downloads have not been checked. Review Settings → Permissions."), "muted"));
 
   const store = document.querySelector("#store-list");
   store.replaceChildren();
-  if (!catalogLoaded) emptyList(store, "No se pudo cargar el catálogo.");
-  else if (!entries.length) emptyList(store, "Aún no hay extensiones disponibles.");
-  else entries.forEach((entry) => store.append(makeCard(entry, true)));
-  downloadsButton.textContent = hasDownloads === null ? "Comprobar permiso"
-    : hasDownloads ? "Desactivar seguimiento de descargas" : "Activar seguimiento de descargas";
+  if (!catalogLoaded) emptyList(store, t("Could not load the catalog."));
+  else if (!entries.length) emptyList(store, t("No extensions are available yet."));
+  else sortedEntries.forEach((entry) => store.append(makeCard(entry, true)));
+  downloadsButton.textContent = t(hasDownloads === null ? "Check permission"
+    : hasDownloads ? "Disable download tracking" : "Enable download tracking");
   const downloadsStatus = document.querySelector("#downloads-status");
-  downloadsStatus.textContent = hasDownloads === null ? "Sin comprobar" : hasDownloads ? "Activado" : "Desactivado";
+  downloadsStatus.textContent = t(hasDownloads === null ? "Not checked" : hasDownloads ? "On" : "Off");
   downloadsStatus.className = `status ${hasDownloads ? "active" : "neutral"}`;
 }
 
@@ -438,11 +467,11 @@ async function changeDownloadsPermission(button) {
     const changed = granted
       ? await chrome.permissions.remove({ permissions: ["downloads"] })
       : await chrome.permissions.request({ permissions: ["downloads"] });
-    if (!changed) notify(granted ? "No se pudo retirar el permiso." : "No se concedió el permiso.");
+    if (!changed) notify(granted ? "Could not remove the permission." : "Permission was not granted.");
     await refreshData();
     render();
   } catch {
-    notify("No se pudo cambiar el permiso. Vuelve a intentarlo.");
+    notify("Could not change the permission. Try again.");
     await refreshData();
     render();
   } finally {
@@ -467,13 +496,15 @@ document.querySelector("#installation-help").addEventListener("click", showInsta
 
 async function loadPreferences() {
   try {
-    const result = await chrome.storage.local.get({ autoUpdates: true });
+    const result = await chrome.storage.local.get({ autoUpdates: true, language: "en" });
     autoUpdates = result.autoUpdates !== false;
     autoUpdatesInput.checked = autoUpdates;
     autoUpdatesInput.disabled = false;
+    applyLanguage(result.language);
+    languageInput.disabled = false;
   } catch {
     autoUpdates = null;
-    notify("No se pudieron cargar los ajustes. Vuelve a abrir el launcher.");
+    notify("Could not load settings. Reopen the launcher.");
   }
 }
 
@@ -494,9 +525,26 @@ autoUpdatesInput.addEventListener("change", async () => {
     }
   } catch {
     autoUpdatesInput.checked = previous;
-    notify("No se pudo guardar el ajuste de actualizaciones.");
+    notify("Could not save the update setting.");
   } finally {
     autoUpdatesInput.disabled = false;
+  }
+});
+
+languageInput.addEventListener("change", async () => {
+  const selected = languageInput.value;
+  if (languageInput.disabled || (selected !== "en" && selected !== "es")) return;
+  languageInput.disabled = true;
+  notify();
+  try {
+    await chrome.storage.local.set({ language: selected });
+    applyLanguage(selected);
+    render();
+  } catch {
+    languageInput.value = language;
+    notify("Could not save the language setting.");
+  } finally {
+    languageInput.disabled = false;
   }
 });
 
@@ -512,7 +560,7 @@ async function load() {
     entries = [];
     catalogLoaded = false;
     retryButton.hidden = false;
-    notify("No se pudo cargar el catálogo. Vuelve a intentarlo.");
+    notify("Could not load the catalog. Try again.");
   }
   await refreshData();
   render();

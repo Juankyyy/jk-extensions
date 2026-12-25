@@ -40,14 +40,14 @@ async function settle() {
 }
 
 async function setup({
-  autoUpdates = true, failStorage = false, failWrite = false, initialPermission = false,
+  autoUpdates = true, language, failStorage = false, failWrite = false, initialPermission = false,
   denyPermission = false, catalog = [], installed = [], existingUrl, releases = []
 } = {}) {
   const elements = new Map();
   const get = (selector) => {
     if (!elements.has(selector)) {
       const element = new Element();
-      if (selector === "#auto-updates") element.disabled = true;
+      if (selector === "#auto-updates" || selector === "#language") element.disabled = true;
       elements.set(selector, element);
     }
     return elements.get(selector);
@@ -58,23 +58,27 @@ async function setup({
     get(`#${name}`).hidden = name !== "home";
     return tab;
   });
+  tabs[3].dataset.message = "Settings";
+  const navigation = get("nav");
+  navigation.dataset.label = "Sections";
   let permission = initialPermission;
   let requests = 0;
   let networkChecks = 0;
-  let saved;
+  let saved = {};
+  const documentElement = { lang: "en" };
   const chrome = {
     runtime: { getURL: (path) => path, getManifest: () => ({ version: "0.1.0" }) },
     storage: { local: {
       get: async () => {
         if (failStorage) throw new Error("Storage unavailable");
-        return { autoUpdates };
+        return { autoUpdates, language };
       },
       set: async (value) => {
         if (failWrite) {
           failWrite = false;
           throw new Error("Write failed");
         }
-        saved = value.autoUpdates;
+        saved = { ...saved, ...value };
       }
     } },
     permissions: {
@@ -88,9 +92,15 @@ async function setup({
   const context = vm.createContext({
     chrome, URL, AbortController,
     document: {
+      documentElement,
       querySelector: get,
       getElementById: (id) => get(`#${id}`),
-      querySelectorAll: (selector) => selector === '[role="tab"]' ? tabs : [],
+      querySelectorAll(selector) {
+        if (selector === '[role="tab"]') return tabs;
+        if (selector === "[data-message]") return [tabs[3]];
+        if (selector === "[data-label]") return [navigation];
+        return [];
+      },
       createElement: () => new Element()
     },
     fetch: async (url) => {
@@ -100,10 +110,11 @@ async function setup({
     }
   });
   vm.runInContext(fs.readFileSync("launcher/popup/releases.js", "utf8"), context);
+  vm.runInContext(fs.readFileSync("launcher/popup/language.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("launcher/popup/popup.js", "utf8"), context);
   await settle();
-  return { get, tabs, context, networkChecks: () => networkChecks,
-    requests: () => requests, saved: () => saved };
+  return { get, tabs, context, documentElement, networkChecks: () => networkChecks,
+    requests: () => requests, saved: () => saved.autoUpdates, savedLanguage: () => saved.language };
 }
 
 test("disabled automatic checks persist and manual checks still work", async () => {
@@ -129,7 +140,7 @@ test("automatic checks are enabled by default and fail closed if storage fails",
   const failed = await setup({ failStorage: true });
   assert.equal(failed.networkChecks(), 0);
   assert.equal(failed.get("#auto-updates").disabled, true);
-  assert.match(failed.get("#message").textContent, /ajustes/);
+  assert.match(failed.get("#message").textContent, /settings/);
 });
 
 test("downloads permission is optional and requested only on approval", async () => {
@@ -152,10 +163,10 @@ test("downloads permission is optional and requested only on approval", async ()
   app.get("#downloads-allow").dispatch("click");
   await settle();
   assert.equal(app.requests(), 1);
-  assert.match(app.get("#downloads-button").textContent, /Desactivar/);
+  assert.match(app.get("#downloads-button").textContent, /Disable/);
   app.get("#downloads-button").dispatch("click");
   await settle();
-  assert.match(app.get("#downloads-button").textContent, /Activar/);
+  assert.match(app.get("#downloads-button").textContent, /Enable/);
 });
 
 test("a successful retry clears a storage error", async () => {
@@ -164,7 +175,7 @@ test("a successful retry clears a storage error", async () => {
   input.checked = false;
   await input.dispatch("change");
   assert.equal(input.checked, true);
-  assert.match(app.get("#message").textContent, /guardar/);
+  assert.match(app.get("#message").textContent, /save/);
   input.checked = false;
   await input.dispatch("change");
   assert.equal(app.saved(), false);
@@ -194,8 +205,8 @@ test("denied download permission leaves the store and library usable", async () 
   assert.equal(app.get("#store").hidden, false);
   app.tabs[1].dispatch("click");
   assert.equal(app.get("#library").hidden, false);
-  assert.match(app.get("#message").textContent, /no se concedió/i);
-  assert.match(app.get("#downloads-button").textContent, /Activar/);
+  assert.match(app.get("#message").textContent, /not granted/i);
+  assert.match(app.get("#downloads-button").textContent, /Enable/);
 });
 
 test("download tracking appears only under launcher permissions", () => {
@@ -217,27 +228,27 @@ test("the store distinguishes available, downloaded and installed extensions", a
   const [entry] = require("../launcher/catalog.json");
   const defaults = { autoUpdates: false, catalog: [entry], initialPermission: true };
   const available = await setup(defaults);
-  assert.ok(findText(available.get("#store-list"), "Descargar ZIP"));
-  assert.ok(findText(available.get("#library-list"), "Explorar tienda"));
+  assert.ok(findText(available.get("#store-list"), "Download ZIP"));
+  assert.ok(findText(available.get("#library-list"), "Browse store"));
 
   const downloaded = await setup({ ...defaults, existingUrl: entry.downloadUrl });
   const store = downloaded.get("#store-list");
-  assert.ok(findText(store, "Pendiente de instalar."));
-  assert.equal(findText(store, "Descargar ZIP"), undefined);
-  assert.equal(findText(downloaded.get("#library-list"), "Explorar tienda"), undefined);
+  assert.ok(findText(store, "Ready to install."));
+  assert.equal(findText(store, "Download ZIP"), undefined);
+  assert.equal(findText(downloaded.get("#library-list"), "Browse store"), undefined);
   downloaded.tabs[2].dispatch("click");
-  findText(store, "Cómo instalar").dispatch("click");
+  findText(store, "How to install").dispatch("click");
   assert.equal(downloaded.get("#installation").open, true);
   assert.equal(downloaded.get("#store").hidden, false);
 
   const installed = await setup({
     ...defaults, existingUrl: entry.downloadUrl, installed: [{ id: entry.id, enabled: false, version: entry.version }]
   });
-  assert.ok(findText(installed.get("#home-installed"), "Desactivada"));
-  assert.ok(findText(installed.get("#store-list"), "Instalada"));
-  assert.ok(findText(installed.get("#store-list"), "Ver en Mis extensiones"));
-  assert.equal(findText(installed.get("#store-list"), "Descargar ZIP"), undefined);
-  findText(installed.get("#library-list"), "Funciones").dispatch("click");
+  assert.ok(findText(installed.get("#home-installed"), "Inactive"));
+  assert.ok(findText(installed.get("#store-list"), "Installed"));
+  assert.ok(findText(installed.get("#store-list"), "View in My extensions"));
+  assert.equal(findText(installed.get("#store-list"), "Download ZIP"), undefined);
+  findText(installed.get("#library-list"), "Features").dispatch("click");
   assert.equal(installed.get("#features-dialog").open, true);
   assert.ok(findText(installed.get("#features-list"), entry.features[0]));
 });
@@ -255,17 +266,58 @@ test("a newer ZIP is available in the library when only the older ZIP was downlo
   };
   const older = await setup({ ...defaults, existingUrl: entry.downloadUrl });
   const store = older.get("#store-list");
-  assert.ok(findText(store, "Hay un ZIP más reciente: 1.0.0"));
-  assert.ok(findText(store, "Ver en Mis extensiones"));
-  assert.equal(findText(store, "Descargar versión nueva"), undefined);
-  assert.equal(findText(older.get("#library-list"), "Descargar versión nueva").href, latestUrl);
+  assert.ok(findText(store, "A newer ZIP is available: 1.0.0"));
+  assert.ok(findText(store, "View in My extensions"));
+  assert.equal(findText(store, "Download newer version"), undefined);
+  assert.equal(findText(older.get("#library-list"), "Download newer version").href, latestUrl);
 
   const current = await setup({ ...defaults, existingUrl: latestUrl });
-  assert.equal(findText(current.get("#library-list"), "Descargar versión nueva"), undefined);
+  assert.equal(findText(current.get("#library-list"), "Download newer version"), undefined);
 
   const unknownVersion = await setup({
     ...defaults, catalog: [{ ...entry, version: undefined }], existingUrl: entry.downloadUrl
   });
-  assert.ok(findText(unknownVersion.get("#store-list"), "Última versión publicada: 1.0.0"));
-  assert.equal(findText(unknownVersion.get("#library-list"), "Descargar versión publicada").href, latestUrl);
+  assert.ok(findText(unknownVersion.get("#store-list"), "Latest published version: 1.0.0"));
+  assert.equal(findText(unknownVersion.get("#library-list"), "Download published version").href, latestUrl);
+});
+
+test("changing the launcher language refreshes catalog text without checking the network", async () => {
+  const catalog = require("../launcher/catalog.json");
+  const app = await setup({ autoUpdates: false, catalog });
+  const input = app.get("#language");
+  const storeDescription = () => app.get("#store-list").children[0].children[1].textContent;
+  assert.equal(input.value, "en");
+  assert.equal(storeDescription(), catalog[0].description);
+  assert.equal(app.tabs[3].textContent, "Settings");
+
+  input.value = "es";
+  await input.dispatch("change");
+  assert.equal(app.documentElement.lang, "es");
+  assert.equal(app.savedLanguage(), "es");
+  assert.equal(storeDescription(), catalog[0].es.description);
+  assert.equal(app.tabs[3].textContent, "Ajustes");
+  assert.equal(app.get("nav").getAttribute("aria-label"), "Secciones");
+  assert.equal(app.networkChecks(), 0);
+  assert.equal(app.get("#downloads-status").textContent, "Desactivado");
+  findText(app.get("#store-list"), "Funciones").dispatch("click");
+  assert.equal(app.get("#features-dialog").open, true);
+  assert.ok(findText(app.get("#features-heading"), `Funciones de ${catalog[0].name}`));
+  assert.ok(findText(app.get("#features-list"), catalog[0].es.features[0]));
+
+  const reopened = await setup({ autoUpdates: false, catalog, language: app.savedLanguage() });
+  assert.equal(reopened.documentElement.lang, "es");
+  reopened.get("#language").value = "en";
+  await reopened.get("#language").dispatch("change");
+  assert.equal(reopened.documentElement.lang, "en");
+  assert.equal(reopened.savedLanguage(), "en");
+});
+
+test("a failed language write leaves the previous language in effect", async () => {
+  const app = await setup({ autoUpdates: false, failWrite: true });
+  const input = app.get("#language");
+  input.value = "es";
+  await input.dispatch("change");
+  assert.equal(input.value, "en");
+  assert.equal(app.documentElement.lang, "en");
+  assert.match(app.get("#message").textContent, /Could not save the language setting/);
 });

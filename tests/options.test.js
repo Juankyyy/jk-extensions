@@ -17,6 +17,7 @@ test('a delayed initial read does not overwrite a newer setting', () => {
   let finishSettings;
   let storageListener;
   vm.runInNewContext(source, {
+    startLanguage: () => ({ text: (element, message) => { element.textContent = message; } }),
     document: {
       querySelector(selector) {
         return selector === '#open-channel-videos' ? checkbox : status;

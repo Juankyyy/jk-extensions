@@ -6,7 +6,11 @@ Crear extensiones ligeras que resuelvan tareas concretas de la navegación diari
 
 ## Idioma
 
-`AGENTS.md` y `spec.md` se redactan en español. El resto de la documentación, el código, los mensajes internos y el contenido relacionado con Git se escriben en inglés. Por ahora, la interfaz visible del launcher y de las extensiones permanece en español, salvo las descripciones de los manifiestos que muestra el navegador, que se escriben en inglés. En la interfaz se habla del navegador sin usar nombres de producto cuando no sean imprescindibles.
+`AGENTS.md` y `spec.md` se redactan en español. El resto de la documentación, el código, los mensajes internos y el contenido relacionado con Git se escriben en inglés. La interfaz del launcher y de las extensiones está en inglés por defecto y se puede cambiar a español. Las descripciones de los manifiestos que muestra el navegador siguen en inglés. En la interfaz se habla del navegador sin usar nombres de producto cuando no sean imprescindibles.
+
+El ajuste **Settings → Language** de JK Launcher prevalece mientras esté activo y accesible. Las extensiones compatibles consultan el idioma al abrir o volver a enfocar su interfaz; si ya está abierta, el launcher avisa al cambiar la preferencia. Si una extensión se usa sin el launcher, su página de opciones permite elegir un idioma local, que se conserva aunque más adelante se use el launcher. Si no hay una preferencia guardada, se usa inglés.
+
+Cada paquete incluye sus traducciones. El idioma se guarda en `chrome.storage.local`; el service worker de JK Launcher solo responde a las extensiones JK autorizadas y les avisa cuando cambia este ajuste, mediante mensajería entre extensiones. No se necesitan permisos adicionales ni sondeo. Al añadir una extensión, actualiza las listas de IDs autorizados y el catálogo.
 
 ## Extensiones y ajustes
 
@@ -84,7 +88,7 @@ El launcher es un paquete independiente en `launcher/`:
 - El acceso a **Ajustes** corresponderá a la extensión activa. Antes de cerrar la implementación, se verificará en el navegador cómo abrir desde el launcher la página indicada por `management.ExtensionInfo.optionsUrl`.
 - Los identificadores de extensión de Chromium deberán ser estables antes de publicar cada primer ZIP para que el catálogo pueda reconocer las instalaciones. Se documentará y verificará su conservación al cargar el paquete desde otra carpeta; el campo público [`key`](https://developer.chrome.com/docs/extensions/reference/manifest/key) del manifiesto permite mantener un ID coherente. No se incluirán claves privadas en el repositorio ni en los paquetes.
 
-El catálogo incluye JK Volume y JK YouTube. `catalog.json` contiene una lista de objetos con `name`, `description`, `id` de extensión de Chromium, `releaseName` y `downloadUrl` HTTPS de GitHub; `version` y `features` son opcionales. `features` es una lista de descripciones no vacías en español. Cada ID, nombre de release y URL de descarga debe ser único. Cada entrada incluye su icono oficial de 48 × 48 px en el paquete del launcher, en `launcher/icons/<releaseName>.png`. Añadir o modificar entradas requiere distribuir una nueva versión del launcher.
+El catálogo incluye JK Volume y JK YouTube. `catalog.json` contiene una lista de objetos con `name`, `description`, `id` de extensión de Chromium, `releaseName`, `downloadUrl` HTTPS de GitHub y un objeto `es` con el texto en español. `version` y `features` son opcionales. `description` y `features` en la raíz de cada entrada están en inglés. Si hay funciones, `features` incluye una descripción no vacía por función en ambos idiomas. Cada ID, nombre de release y URL de descarga debe ser único. Cada entrada incluye su icono oficial de 48 × 48 px en el paquete del launcher, en `launcher/icons/<releaseName>.png`. Añadir o modificar entradas requiere distribuir una nueva versión del launcher.
 
 Los IDs de extensión de Chromium son `djcfkocpgemefcpggkbdpdclbegblcme` para JK Launcher, `ehmbjelcplelkiccianbjhacmopccfmf` para JK Volume y `goabjegimpnbakimpppjeoggmhihclhb` para JK YouTube. Conserva las claves públicas de sus manifiestos al actualizar los paquetes.
 
@@ -94,7 +98,7 @@ Al abrir el popup, el launcher consulta las releases públicas de GitHub mediant
 
 Cuando una entrada tenga funciones, **Funciones** abre un diálogo compartido desde Tienda o Mis extensiones. **Cómo instalar** abre la guía de instalación y actualización sin cambiar de pestaña. El README principal también describe en inglés las funciones de cada extensión y señala si aún está en desarrollo; se mantienen ambas descripciones actualizadas cuando cambie su comportamiento.
 
-El permiso `downloads` es opcional y se puede activar o retirar desde **Ajustes → Permisos**. El diálogo explicativo solo se abre al pulsar el control de seguimiento, sin impedir el uso de la tienda ni de Extensiones si se rechaza. Cuando se concede, el launcher consulta el historial del navegador para reconocer descargas completadas de las URL exactas del catálogo o de la última versión publicada; el permiso da acceso al historial de descargas. La información del navegador sobre la existencia de un archivo puede quedar desactualizada. El popup consulta los datos mientras está abierto, sin scripts de contenido, service worker ni sondeo periódico.
+El permiso `downloads` es opcional y se puede activar o retirar desde **Ajustes → Permisos**. El diálogo explicativo solo se abre al pulsar el control de seguimiento, sin impedir el uso de la tienda ni de Extensiones si se rechaza. Cuando se concede, el launcher consulta el historial del navegador para reconocer descargas completadas de las URL exactas del catálogo o de la última versión publicada; el permiso da acceso al historial de descargas. La información del navegador sobre la existencia de un archivo puede quedar desactualizada. El popup consulta los datos mientras está abierto, sin scripts de contenido ni sondeo periódico.
 
 Las API de extensiones disponibles no proporcionan al launcher cifras de CPU y memoria por extensión; no se muestran cifras estimadas.
 

@@ -15,7 +15,7 @@ tasks. **JK Launcher** is the recommended way to discover and manage them.
 
 **[Download JK Launcher][launcher-download]** · [Browse individual extensions](#-extensions)
 
-[launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.2/jk-launcher-0.1.2-chrome.zip
+[launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.0/jk-launcher-0.2.0-chrome.zip
 
 The project currently targets the Chromium extension platform. Compatibility with
 individual browsers has not necessarily been verified. Firefox is a future goal, not

@@ -4,7 +4,7 @@
     "description": "Adjust the volume of each tab.",
     "id": "ehmbjelcplelkiccianbjhacmopccfmf",
     "releaseName": "volume",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "features": [
       "Adjust each tab’s volume from 0% to 600% and reset it to 100%.",
       "See tabs that are playing audio or have active adjustments, and configure the maximum volume."
@@ -16,14 +16,14 @@
         "Consulta las pestañas con audio o con ajustes activos y configura el límite máximo."
       ]
     },
-    "downloadUrl": "https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.2/volume-0.1.0-chrome.zip"
+    "downloadUrl": "https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.0/volume-0.1.1-chrome.zip"
   },
   {
     "name": "JK YouTube",
     "description": "Lightweight improvements for YouTube.",
     "id": "goabjegimpnbakimpppjeoggmhihclhb",
     "releaseName": "youtube-tweaks",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "features": [
       "Open channels on the Videos tab by default. You can return to Home or turn the feature off in Settings."
     ],
@@ -33,6 +33,6 @@
         "Abre los canales en la pestaña Vídeos de forma predeterminada. Puedes volver a Inicio o desactivar la función en Ajustes."
       ]
     },
-    "downloadUrl": "https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.2/youtube-tweaks-0.1.1-chrome.zip"
+    "downloadUrl": "https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.0/youtube-tweaks-0.1.2-chrome.zip"
   }
 ]

@@ -5,10 +5,11 @@ const { join } = require("node:path");
 const { test } = require("node:test");
 const catalog = require("../launcher/catalog.json");
 const launcher = require("../launcher/manifest.json");
+const releaseTag = "v0.2.0";
 
 test("README download points to the prepared launcher package", () => {
   const readme = readFileSync(join(__dirname, "../README.md"), "utf8");
-  const download = `https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.2/jk-launcher-${launcher.version}-chrome.zip`;
+  const download = `https://github.com/Juankyyy/jk-extensions/releases/download/${releaseTag}/jk-launcher-${launcher.version}-chrome.zip`;
   assert.ok(readme.includes(`[launcher-download]: ${download}`));
 });
 
@@ -22,7 +23,7 @@ test("catalog entries match the packaged extension versions and stable IDs", () 
     assert.equal(entry.id, id);
     assert.equal(entry.version, manifest.version);
     assert.equal(entry.downloadUrl,
-      `https://github.com/Juankyyy/jk-extensions/releases/download/v0.1.2/${entry.releaseName}-${manifest.version}-chrome.zip`);
+      `https://github.com/Juankyyy/jk-extensions/releases/download/${releaseTag}/${entry.releaseName}-${manifest.version}-chrome.zip`);
     const bundledIcon = readFileSync(join(__dirname, `../launcher/icons/${entry.releaseName}.png`));
     const officialIcon = readFileSync(join(__dirname, `../extensions/${entry.releaseName}/icons/icon-48.png`));
     assert.deepEqual(bundledIcon, officialIcon);

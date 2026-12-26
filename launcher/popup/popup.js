@@ -306,7 +306,7 @@ function showCardDialog(dialog) {
 }
 
 function makeCardHeading(entry, label, state, compact = false) {
-  const heading = document.createElement("div");
+  const heading = document.createElement(compact ? "span" : "div");
   heading.className = "extension-heading";
   heading.append(
     makeIcon(entry, compact ? 32 : 40),
@@ -417,10 +417,20 @@ function render() {
   else if (!managementKnown) emptyList(home, t("Could not check installed extensions. Reopen the launcher to try again."));
   else if (!knownEntries.length) emptyList(home, t("No project extensions are installed."));
   else knownEntries.forEach((entry) => {
-    const row = document.createElement("div");
+    const info = installed.get(entry.id);
+    const canOpenSettings = entry.releaseName === "youtube-tweaks" && info.enabled && info.optionsUrl;
+    const row = document.createElement(canOpenSettings ? "button" : "div");
     row.className = "card compact-card";
-    const enabled = installed.get(entry.id).enabled;
-    row.append(makeCardHeading(entry, enabled ? "Active" : "Inactive", enabled ? "active" : "inactive", true));
+    row.dataset.id = entry.id;
+    if (canOpenSettings) {
+      row.type = "button";
+      row.setAttribute("aria-label", t("Open {name} settings", { name: entry.name }));
+      row.setAttribute("aria-describedby", `home-status-${entry.id}`);
+      row.addEventListener("click", () => openSettings(info));
+    }
+    const heading = makeCardHeading(entry, info.enabled ? "Active" : "Inactive", info.enabled ? "active" : "inactive", true);
+    heading.lastElementChild.id = `home-status-${entry.id}`;
+    row.append(heading);
     home.append(row);
   });
 

@@ -30,6 +30,7 @@ class Element {
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
   get childElementCount() { return this.children.length; }
+  get lastElementChild() { return this.children.at(-1); }
   focus() {}
   showModal() { this.open = true; }
   close() { this.open = false; }
@@ -62,12 +63,14 @@ async function setup({
   const navigation = get("nav");
   navigation.dataset.label = "Sections";
   let permission = initialPermission;
+  const openedUrls = [];
   let requests = 0;
   let networkChecks = 0;
   let saved = {};
   const documentElement = { lang: "en" };
   const chrome = {
     runtime: { getURL: (path) => path, getManifest: () => ({ version: "0.1.0" }) },
+    tabs: { create: async ({ url }) => { openedUrls.push(url); } },
     storage: { local: {
       get: async () => {
         if (failStorage) throw new Error("Storage unavailable");
@@ -113,9 +116,29 @@ async function setup({
   vm.runInContext(fs.readFileSync("launcher/popup/language.js", "utf8"), context);
   vm.runInContext(fs.readFileSync("launcher/popup/popup.js", "utf8"), context);
   await settle();
-  return { get, tabs, context, documentElement, networkChecks: () => networkChecks,
+  return { get, tabs, context, documentElement, openedUrls, networkChecks: () => networkChecks,
     requests: () => requests, saved: () => saved.autoUpdates, savedLanguage: () => saved.language };
 }
+
+test("Home opens active JK YouTube settings and lists JK Volume without an action", async () => {
+  const catalog = require("../launcher/catalog.json");
+  const installed = catalog.map(({ id }) => ({ id, enabled: true, optionsUrl: `chrome-extension://${id}/options.html` }));
+  const app = await setup({ catalog, installed, autoUpdates: false, language: "es" });
+  const [volumeRow, youtubeRow] = app.get("#home-installed").children;
+  assert.equal(volumeRow.type, undefined);
+  assert.equal(volumeRow.listeners.click, undefined);
+  assert.equal(youtubeRow.type, "button");
+  assert.equal(youtubeRow.getAttribute("aria-label"), "Abrir los ajustes de JK YouTube");
+  assert.equal(youtubeRow.getAttribute("aria-describedby"), youtubeRow.lastElementChild.lastElementChild.id);
+  await youtubeRow.dispatch("click");
+  const youtube = installed.find(({ id }) => id === youtubeRow.dataset.id);
+  assert.deepEqual(app.openedUrls, [youtube.optionsUrl]);
+
+  youtube.enabled = false;
+  const inactive = await setup({ catalog, installed, autoUpdates: false });
+  const [, inactiveRow] = inactive.get("#home-installed").children;
+  assert.equal(inactiveRow.listeners.click, undefined);
+});
 
 test("disabled automatic checks persist and manual checks still work", async () => {
   const app = await setup({ autoUpdates: false });

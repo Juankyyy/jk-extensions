@@ -26,7 +26,7 @@ a supported browser yet.
 JK Launcher brings the project catalog together in one popup:
 
 - **Home**: see how many catalog extensions are available, installed, active or
-  disabled.
+  disabled. Select the active JK YouTube row to open its settings.
 - **Extensions**: check catalog extensions and enable or disable installed ones. Open an
   active extension's settings when available.
 - **Store**: find download links and manual installation instructions for extensions in
@@ -41,6 +41,8 @@ The launcher and compatible JK extensions default to English. Choose **Settings 
 ## 🧩 Extensions
 
 ### <img src="extensions/volume/icons/icon-32.png" alt="" width="32" height="32"> JK Volume
+
+Open JK Volume from the browser’s extensions menu to adjust the active tab. You do not need to pin it.
 
 - Adjust each tab from 0% to 600% and reset it to its original volume.
 - See the slider and percentage change color as the volume rises above 200%.

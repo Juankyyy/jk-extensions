@@ -98,6 +98,7 @@ const spanish = {
   "Off": "Desactivado",
   "Could not remove the permission.": "No se pudo retirar el permiso.",
   "Permission was not granted.": "No se concedió el permiso.",
+  "Open {name} settings": "Abrir los ajustes de {name}",
   "Could not change the permission. Try again.": "No se pudo cambiar el permiso. Vuelve a intentarlo.",
   "Could not load settings. Reopen the launcher.": "No se pudieron cargar los ajustes. Vuelve a abrir el launcher.",
   "Could not save the update setting.": "No se pudo guardar el ajuste de actualizaciones.",

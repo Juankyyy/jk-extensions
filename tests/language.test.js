@@ -7,6 +7,9 @@ const { test } = require("node:test");
 const vm = require("node:vm");
 const launcherManifest = require("../launcher/manifest.json");
 const catalog = require("../launcher/catalog.json");
+const volumeEntry = catalog.find(({ releaseName }) => releaseName === "volume");
+const youtubeEntry = catalog.find(({ releaseName }) => releaseName === "youtube-tweaks");
+const translateEntry = catalog.find(({ releaseName }) => releaseName === "translate");
 
 function extensionId(manifest) {
   const key = Buffer.from(manifest.key, "base64");
@@ -110,7 +113,7 @@ function runExtension(entry, launcher) {
 
 test("launcher language reaches open and newly opened extensions and preserves standalone preferences", async () => {
   const launcher = runLauncher();
-  const volume = runExtension(catalog[0], launcher);
+  const volume = runExtension(volumeEntry, launcher);
   await settle();
   assert.equal(volume.documentElement.lang, "en");
   assert.equal(volume.input.disabled, true);
@@ -131,7 +134,7 @@ test("launcher language reaches open and newly opened extensions and preserves s
   await settle();
   assert.equal(volume.documentElement.lang, "es");
 
-  const youtube = runExtension(catalog[1], launcher);
+  const youtube = runExtension(youtubeEntry, launcher);
   await settle();
   assert.equal(youtube.documentElement.lang, "es");
 
@@ -145,19 +148,17 @@ test("launcher language reaches open and newly opened extensions and preserves s
 });
 
 test("language messaging is restricted to the supported extensions and their launcher", async () => {
-  const extensionNames = [...catalog.map(({ releaseName }) => releaseName), "translate"];
-  const ids = [];
-  for (const releaseName of extensionNames) {
+  for (const { releaseName, id } of catalog) {
     const manifest = require(`../extensions/${releaseName}/manifest.json`);
     assert.deepEqual(manifest.externally_connectable.ids, [launcherId]);
-    ids.push(extensionId(manifest));
+    assert.equal(extensionId(manifest), id);
   }
-  assert.deepEqual(launcherManifest.externally_connectable.ids, ids);
+  assert.deepEqual([...launcherManifest.externally_connectable.ids].sort(), catalog.map(({ id }) => id).sort());
 
   const launcher = runLauncher();
-  const volume = runExtension(catalog[0], launcher);
+  const volume = runExtension(volumeEntry, launcher);
   const translateLanguage = new Promise((resolve) => {
-    assert.equal(launcher.getLanguage({ type: "jk:get-language" }, { id: ids.at(-1) }, resolve), true);
+    assert.equal(launcher.getLanguage({ type: "jk:get-language" }, { id: translateEntry.id }, resolve), true);
   });
   assert.equal((await translateLanguage).language, "en");
   assert.equal(launcher.getLanguage({ type: "jk:get-language" }, { id: "unrelated" }, assert.fail), undefined);

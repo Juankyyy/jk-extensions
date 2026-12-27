@@ -5,7 +5,7 @@ const { join } = require("node:path");
 const { test } = require("node:test");
 const catalog = require("../launcher/catalog.json");
 const launcher = require("../launcher/manifest.json");
-const releaseTag = "v0.2.0";
+const releaseTag = "v0.2.5";
 
 test("README download points to the prepared launcher package", () => {
   const readme = readFileSync(join(__dirname, "../README.md"), "utf8");
@@ -14,7 +14,7 @@ test("README download points to the prepared launcher package", () => {
 });
 
 test("catalog entries match the packaged extension versions and stable IDs", () => {
-  assert.equal(catalog.length, 2);
+  assert.deepEqual(catalog.map(({ releaseName }) => releaseName).sort(), ["translate", "volume", "youtube-tweaks"]);
   for (const entry of catalog) {
     const manifest = require(`../extensions/${entry.releaseName}/manifest.json`);
     const hash = createHash("sha256").update(Buffer.from(manifest.key, "base64")).digest();

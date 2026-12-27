@@ -124,19 +124,23 @@ test("Home opens active JK YouTube settings and lists JK Volume without an actio
   const catalog = require("../launcher/catalog.json");
   const installed = catalog.map(({ id }) => ({ id, enabled: true, optionsUrl: `chrome-extension://${id}/options.html` }));
   const app = await setup({ catalog, installed, autoUpdates: false, language: "es" });
-  const [volumeRow, youtubeRow] = app.get("#home-installed").children;
+  const volume = catalog.find(({ releaseName }) => releaseName === "volume");
+  const youtube = catalog.find(({ releaseName }) => releaseName === "youtube-tweaks");
+  const homeRow = (app, id) => app.get("#home-installed").children.find((row) => row.dataset.id === id);
+  const volumeRow = homeRow(app, volume.id);
+  const youtubeRow = homeRow(app, youtube.id);
   assert.equal(volumeRow.type, undefined);
   assert.equal(volumeRow.listeners.click, undefined);
   assert.equal(youtubeRow.type, "button");
   assert.equal(youtubeRow.getAttribute("aria-label"), "Abrir los ajustes de JK YouTube");
   assert.equal(youtubeRow.getAttribute("aria-describedby"), youtubeRow.lastElementChild.lastElementChild.id);
   await youtubeRow.dispatch("click");
-  const youtube = installed.find(({ id }) => id === youtubeRow.dataset.id);
-  assert.deepEqual(app.openedUrls, [youtube.optionsUrl]);
+  const installedYouTube = installed.find(({ id }) => id === youtube.id);
+  assert.deepEqual(app.openedUrls, [installedYouTube.optionsUrl]);
 
-  youtube.enabled = false;
+  installedYouTube.enabled = false;
   const inactive = await setup({ catalog, installed, autoUpdates: false });
-  const [, inactiveRow] = inactive.get("#home-installed").children;
+  const inactiveRow = homeRow(inactive, youtube.id);
   assert.equal(inactiveRow.listeners.click, undefined);
 });
 

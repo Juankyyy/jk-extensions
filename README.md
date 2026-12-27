@@ -15,7 +15,7 @@ tasks. **JK Launcher** is the recommended way to discover and manage them.
 
 **[Download JK Launcher][launcher-download]** · [Browse individual extensions](#-extensions)
 
-[launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.0/jk-launcher-0.2.0-chrome.zip
+[launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/jk-launcher-0.2.1-chrome.zip
 
 The project currently targets the Chromium extension platform. Compatibility with
 individual browsers has not necessarily been verified. Firefox is a future goal, not
@@ -40,9 +40,9 @@ The launcher and compatible JK extensions default to English. Choose **Settings 
 
 ## 🧩 Extensions
 
-### JK Translate (in development)
+### <img src="extensions/translate/icons/icon-32.png" alt="" width="32" height="32" align="absmiddle"> JK Translate
 
-Type or paste text in the popup to translate automatically after a short pause. Search and favorite languages, see the detected language in the source picker, swap languages, and copy the result. Use the provider badge to switch providers or read the active provider’s disclosure. Google Translate is the default and works without an account or API key. **DeepL · Experimental** offers free translations without an API key, and **DeepL API** connects directly to the official API using your own key. The free providers use public web endpoints that may be rate-limited or change without notice. See the [provider setup](docs/translate.md).
+Type or paste text in the popup to translate automatically after a short pause. Search and favorite languages, see the detected language in the source picker, swap languages, and copy the result. Use the provider badge to switch providers or read the active provider’s disclosure. Google Translate is the default and works without an account or API key. **DeepL · Experimental** offers free translations without an API key. For **DeepL API**, save your own Free or Pro API key in Settings to connect directly to DeepL and check your account's character usage. Google Translate and DeepL · Experimental use public web endpoints that may be rate-limited or change without notice. See the [provider setup](docs/translate.md).
 
 ### <img src="extensions/volume/icons/icon-32.png" alt="" width="32" height="32" align="absmiddle"> JK Volume
 
@@ -115,7 +115,7 @@ the browser's extension manager.
 
 The launcher and extensions use Manifest V3, native HTML, CSS and JavaScript.
 No build step or dependencies are required. Load `launcher/`,
-`extensions/youtube-tweaks/` or `extensions/volume/` and reload the extension
+`extensions/translate/`, `extensions/volume/`, or `extensions/youtube-tweaks/` and reload the extension
 after changing its files.
 
 Run the automated checks with `node --test tests/*.test.js`. JK Volume's

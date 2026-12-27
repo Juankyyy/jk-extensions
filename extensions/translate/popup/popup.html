@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JK Translate</title>
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-mark" src="../icons/icon-48.png" srcset="../icons/icon-128.png 2x" width="36" height="36" alt="">
+      <h1>JK Translate</h1>
+      <span id="active-provider" class="provider-pill" data-provider="google" data-message="googleProvider">Google Translate</span>
+    </div>
+    <button id="open-settings" class="secondary" type="button" aria-controls="settings" data-message="settings">Settings</button>
+  </header>
+  <main id="translator">
+    <div class="languages">
+      <label><span data-message="source">From</span><select id="source" disabled></select></label>
+      <button id="swap" class="swap" type="button" aria-label="Swap languages" title="Swap languages" disabled>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 8h16m-4-4 4 4-4 4m4 4H4m4-4-4 4 4 4"/>
+        </svg>
+      </button>
+      <label><span data-message="target">To</span><select id="target" disabled></select></label>
+    </div>
+    <div class="connection-notice">
+      <p id="connection-status" role="status"></p>
+      <button id="setup-settings" class="secondary" type="button" aria-controls="settings" data-message="openSettings" hidden>Open settings</button>
+    </div>
+    <div class="text-panel">
+      <div class="panel-header">
+        <label for="input" data-message="input">Text to translate</label>
+        <button id="clear" class="quiet" type="button" data-message="clear" disabled>Clear</button>
+      </div>
+      <textarea id="input" rows="4" dir="auto" aria-describedby="character-count limit-warning" placeholder="Type or paste text"></textarea>
+      <div class="panel-footer">
+        <p id="limit-warning" class="limit-warning" role="status"></p>
+        <p id="character-count" class="character-count">0 / 5,000 characters</p>
+      </div>
+    </div>
+    <button id="translate" class="primary translate" type="button" data-message="translate" disabled>Translate</button>
+    <div class="text-panel result-panel">
+      <div class="panel-header">
+        <label for="output" data-message="output">Translation</label>
+        <button id="copy" class="quiet" type="button" data-message="copy" disabled>Copy</button>
+      </div>
+      <textarea id="output" rows="4" dir="auto" aria-describedby="status" readonly></textarea>
+      <div class="panel-footer result-footer">
+        <p id="status" role="status">Enter text to get started.</p>
+        <p id="google-attribution" hidden>
+          <a href="https://translate.google.com/" target="_blank" rel="noopener noreferrer" data-message="googleAttribution">Powered by Google Translate</a>
+        </p>
+      </div>
+    </div>
+  </main>
+  <section id="settings" aria-labelledby="settings-title" hidden>
+    <div class="settings-header">
+      <h2 id="settings-title" data-message="settings">Settings</h2>
+      <button id="close-settings" class="secondary" type="button" data-message="backToTranslation">Back to translation</button>
+    </div>
+    <label id="provider-setting" class="settings-card field"><span data-message="provider">Translation provider</span>
+      <select id="provider">
+        <option value="google" data-message="googleProvider">Google Translate</option>
+        <option value="deeplFree" data-message="deeplFreeProvider">DeepL · Experimental</option>
+        <option value="deepl" data-message="deeplProvider">DeepL API</option>
+      </select>
+    </label>
+    <div id="google-settings" class="settings-card" hidden>
+      <h3>Google Translate</h3>
+      <p data-message="googleDisclosure">Text is sent directly to Google when you translate. No account is required. Google controls availability and rate limits.</p>
+      <p data-message="googleDisclaimer">This service may contain translations powered by Google. Google disclaims all warranties related to the translations, express or implied, including any warranties of accuracy, reliability, and any implied warranties of merchantability, fitness for a particular purpose and noninfringement.</p>
+    </div>
+    <div id="deepl-free-settings" class="settings-card" hidden>
+      <h3>DeepL · Experimental</h3>
+      <p data-message="deeplFreeDisclosure">Text is sent directly to DeepL without an API key when you translate. This experimental provider uses an undocumented endpoint and may be rate-limited, change, or stop working.</p>
+    </div>
+    <div id="deepl-settings" hidden>
+      <form id="pair-form" class="settings-card" aria-labelledby="local-title">
+        <h3 id="local-title" data-message="localConnection">Local connection</h3>
+        <p id="local-status" class="feedback" role="status"></p>
+        <label class="field"><span data-message="token">Local service pairing token</span><input id="token" type="password" autocomplete="off"></label>
+        <div class="form-actions">
+          <button class="primary" type="submit" data-message="connect" disabled>Connect</button>
+          <button id="disconnect" class="secondary" type="button" data-message="disconnect" disabled>Disconnect</button>
+        </div>
+      </form>
+      <form id="key-form" class="settings-card" aria-labelledby="account-title">
+        <h3 id="account-title" data-message="deeplAccount">DeepL account</h3>
+        <p id="account-status" class="feedback" role="status"></p>
+        <fieldset id="credentials" aria-labelledby="account-title" disabled>
+          <label class="field"><span data-message="endpoint">API endpoint</span>
+            <select id="endpoint"><option value="free">Free</option><option value="pro">Pro</option></select>
+          </label>
+          <label class="field"><span data-message="key">API key</span><input id="key" type="password" autocomplete="off" required></label>
+          <div class="form-actions">
+            <button class="primary" type="submit" data-message="saveKey">Validate and save</button>
+            <button id="remove-key" class="secondary" type="button" data-message="removeKey" disabled>Remove key</button>
+          </div>
+        </fieldset>
+        <p data-message="disclosure">When you translate, the local service sends the text to DeepL.</p>
+      </form>
+    </div>
+    <div class="settings-card">
+      <label class="field"><span data-message="language">Interface language</span>
+        <select id="language" aria-describedby="launcher-language"><option value="en">English</option><option value="es">Español</option></select>
+      </label>
+      <p id="launcher-language" data-message="launcher" hidden>Managed by JK Launcher.</p>
+    </div>
+    <p id="settings-status" class="feedback" role="status"></p>
+  </section>
+</body>
+</html>

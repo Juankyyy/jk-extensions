@@ -1,6 +1,7 @@
 const extensionIds = [
   "ehmbjelcplelkiccianbjhacmopccfmf", // JK Volume
   "goabjegimpnbakimpppjeoggmhihclhb", // JK YouTube
+  "jlnolmpmgkbadhhjfgkcdkmhooaelbfd", // JK Translate
 ];
 
 chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {

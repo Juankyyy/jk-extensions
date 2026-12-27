@@ -8,9 +8,13 @@ const vm = require("node:vm");
 const launcherManifest = require("../launcher/manifest.json");
 const catalog = require("../launcher/catalog.json");
 
-const launcherKey = Buffer.from(launcherManifest.key, "base64");
-const launcherId = Array.from(createHash("sha256").update(launcherKey).digest().subarray(0, 16), (byte) =>
-  String.fromCharCode(97 + (byte >> 4), 97 + (byte & 15))).join("");
+function extensionId(manifest) {
+  const key = Buffer.from(manifest.key, "base64");
+  return Array.from(createHash("sha256").update(key).digest().subarray(0, 16), (byte) =>
+    String.fromCharCode(97 + (byte >> 4), 97 + (byte & 15))).join("");
+}
+
+const launcherId = extensionId(launcherManifest);
 const read = (path) => readFileSync(path, "utf8");
 const settle = () => new Promise(setImmediate);
 
@@ -140,15 +144,22 @@ test("launcher language reaches open and newly opened extensions and preserves s
   assert.equal(volume.documentElement.lang, "es");
 });
 
-test("language messaging is restricted to the catalog extensions and their launcher", async () => {
-  assert.deepEqual(launcherManifest.externally_connectable.ids, catalog.map(({ id }) => id));
-  for (const { releaseName } of catalog) {
+test("language messaging is restricted to the supported extensions and their launcher", async () => {
+  const extensionNames = [...catalog.map(({ releaseName }) => releaseName), "translate"];
+  const ids = [];
+  for (const releaseName of extensionNames) {
     const manifest = require(`../extensions/${releaseName}/manifest.json`);
     assert.deepEqual(manifest.externally_connectable.ids, [launcherId]);
+    ids.push(extensionId(manifest));
   }
+  assert.deepEqual(launcherManifest.externally_connectable.ids, ids);
 
   const launcher = runLauncher();
   const volume = runExtension(catalog[0], launcher);
+  const translateLanguage = new Promise((resolve) => {
+    assert.equal(launcher.getLanguage({ type: "jk:get-language" }, { id: ids.at(-1) }, resolve), true);
+  });
+  assert.equal((await translateLanguage).language, "en");
   assert.equal(launcher.getLanguage({ type: "jk:get-language" }, { id: "unrelated" }, assert.fail), undefined);
   assert.equal(volume.receive({ type: "jk:language-changed" }, { id: "unrelated" }, assert.fail), undefined);
   await settle();

@@ -1,0 +1,511 @@
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const { test } = require("node:test");
+const vm = require("node:vm");
+
+const folder = join(__dirname, "../extensions/translate/popup");
+const html = readFileSync(join(folder, "popup.html"), "utf8");
+const messages = readFileSync(join(folder, "messages.js"), "utf8").replace("export const", "const");
+const providers = readFileSync(join(folder, "providers.js"), "utf8").replace(/^export /gm, "");
+const popup = readFileSync(join(folder, "popup.js"), "utf8").replace(/^import[^\n]+\n/gm, "");
+const googleKeyUrl = "https://translate.googleapis.com/_/translate_http/_/js/k=translate_http.tr.en_US.YusFYy3P_ro.O/am=AAg/d=1/exm=el_conf/ed=1/rs=AN8SPfq1Hb8iJRleQqQc8zhdzXmF9E56eQ/m=el_main";
+const googleTranslateUrl = "https://translate-pa.googleapis.com/v1/translateHtml";
+const deeplFreeUrl = "https://oneshot-free.www.deepl.com/v1/translate";
+const settle = () => new Promise(setImmediate);
+const key = "K".repeat(39);
+
+function header(options, name) {
+  const wanted = name.toLowerCase();
+  return Object.entries(options.headers ?? {}).find(([key]) => key.toLowerCase() === wanted)?.[1];
+}
+
+async function waitFor(predicate) {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    await settle();
+    if (predicate()) return;
+  }
+  throw new Error("Timed out waiting for popup state");
+}
+
+async function openPopup(settings = {}, overrides = {}, beforeSave = async () => {}) {
+  const elements = new Map();
+  let focused;
+  for (const [, attributes, id] of html.matchAll(/<(\w+\s[^>]*\bid="([^"]+)"[^>]*)>/g)) {
+    elements.set(id, {
+      hidden: /\bhidden\b/.test(attributes),
+      value: "",
+      options: [],
+      dataset: {},
+      listeners: {},
+      addEventListener(name, listener) { this.listeners[name] = listener; },
+      replaceChildren(...options) {
+        this.options = options;
+        this.value = options[0]?.value ?? "";
+      },
+      querySelector() { return this; },
+      setAttribute(name, value) { this[name] = value; },
+      focus() { focused = id; },
+    });
+  }
+  const requests = [];
+  const permissionRequests = [];
+  let externalListener;
+  const local = {
+    async get(defaults) { return { ...defaults, ...settings }; },
+    async set(values) {
+      await beforeSave(values);
+      Object.assign(settings, values);
+    },
+    async remove(name) { delete settings[name]; },
+  };
+  const fetchMock = async (url, options = {}) => {
+    requests.push({ url, options });
+    if (url === googleKeyUrl) return new Response(`{"x-goog-api-key":"${key}"}`, { status: 200 });
+    if (url === googleTranslateUrl) {
+      return overrides.google
+        ? overrides.google(url, options)
+        : Response.json([["<pre>Hola</pre>"], ["en"]]);
+    }
+    if (url === deeplFreeUrl) {
+      return overrides.deeplFree
+        ? overrides.deeplFree(url, options)
+        : Response.json({ translations: [{ text: "Hola", detected_source_language: "en" }] });
+    }
+    if (url.endsWith("/status")) {
+      return overrides.status
+        ? overrides.status(url, options)
+        : Response.json({ endpoint: "free", languages: { source: ["en", "es"], target: ["en", "es"] } });
+    }
+    if (url.endsWith("/key")) {
+      return overrides.key
+        ? overrides.key(url, options)
+        : Response.json({ endpoint: "free", languages: { source: ["en", "es"], target: ["en", "es"] } });
+    }
+    if (url.endsWith("/translate")) {
+      return overrides.deeplApi
+        ? overrides.deeplApi(url, options)
+        : Response.json({ text: "Hola", detected: "en" });
+    }
+    throw new Error(`Unexpected URL: ${url}`);
+  };
+  const context = {
+    document: { documentElement: {}, querySelectorAll: () => [], getElementById: (id) => elements.get(id) },
+    window: { addEventListener() {} },
+    chrome: {
+      storage: { local },
+      permissions: {
+        async request({ origins }) {
+          permissionRequests.push({ type: "request", origins });
+          return overrides.permissionsRequest ? overrides.permissionsRequest(origins) : true;
+        },
+        async remove({ origins }) {
+          permissionRequests.push({ type: "remove", origins });
+          return overrides.permissionsRemove ? overrides.permissionsRemove(origins) : true;
+        },
+      },
+      runtime: {
+        sendMessage: async () => (overrides.launcherLanguage ? { language: overrides.launcherLanguage } : null),
+        onMessageExternal: {
+          addListener(listener) { externalListener = listener; },
+        },
+      },
+    },
+    Option: class {
+      constructor(text, value) { Object.assign(this, { text, value }); }
+    },
+    AbortController,
+    AbortSignal,
+    Response,
+    fetch: fetchMock,
+  };
+  await vm.runInNewContext(`(async () => {${messages}\n${providers}\n${popup}\n})()`, context);
+  return {
+    get: (id) => elements.get(id),
+    requests,
+    permissionRequests,
+    settings,
+    focused: () => focused,
+    receiveLauncherMessage(message, senderId) {
+      let response;
+      externalListener(message, { id: senderId }, (value) => { response = value; });
+      return response;
+    },
+  };
+}
+
+async function selectProvider(get, value) {
+  get("provider").value = value;
+  get("provider").listeners.change();
+  await waitFor(() => !get("provider").disabled && get("provider").value === value);
+}
+
+test("the popup defaults to Google, makes no requests on open, and translates directly without credentials", async () => {
+  const { get, requests } = await openPopup({
+    googleTranslationLanguages: { source: "en", target: "es" },
+  });
+  assert.equal(get("provider").value, "google");
+  assert.equal(get("provider").disabled, false);
+  assert.equal(get("provider-setting").hidden, false);
+  assert.ok(get("source").options.some((option) => option.value === "auto"));
+  assert.ok(get("source").options.some((option) => option.value === "en"));
+  assert.ok(get("target").options.some((option) => option.value === "es"));
+  assert.equal(get("target").value, "es");
+  assert.equal(get("google-settings").hidden, false);
+  assert.equal(get("deepl-free-settings").hidden, true);
+  assert.equal(get("deepl-settings").hidden, true);
+  assert.equal(requests.length, 0);
+
+  get("input").value = "Hello";
+  get("input").listeners.input();
+  await get("translate").listeners.click();
+  assert.equal(get("output").value, "Hola");
+  assert.equal(get("google-attribution").hidden, false);
+  assert.deepEqual(requests.map(({ url }) => url), [googleTranslateUrl]);
+  assert.ok(requests.every(({ options }) => !header(options, "authorization")));
+  assert.deepEqual(JSON.parse(requests[0].options.body), [[["<pre>Hello</pre>"], "en", "es"], "te"]);
+  assert.equal(requests[0].options.credentials, "omit");
+  assert.equal(get("status").dataset.tone, "success");
+  assert.match(get("status").textContent, /Translation ready/);
+});
+
+test("DeepL Experimental translates without an API key and keeps its own preferences", async () => {
+  const { get, requests, settings } = await openPopup({
+    translationProvider: "deeplFree",
+    googleTranslationLanguages: { source: "en", target: "es" },
+    deeplFreeTranslationLanguages: { source: "en-us", target: "fr" },
+  });
+  assert.equal(get("provider").value, "deeplFree");
+  assert.equal(get("active-provider").textContent, "DeepL · Experimental");
+  assert.equal(get("active-provider").dataset.provider, "deeplFree");
+  assert.equal(get("target").value, "fr");
+  assert.equal(get("google-settings").hidden, true);
+  assert.equal(get("deepl-free-settings").hidden, false);
+  assert.equal(get("deepl-settings").hidden, true);
+  assert.equal(requests.length, 0);
+
+  get("input").value = "Hello";
+  get("input").listeners.input();
+  await get("translate").listeners.click();
+  assert.equal(get("output").value, "Hola");
+  assert.equal(get("google-attribution").hidden, true);
+  assert.deepEqual(requests.map(({ url }) => url), [deeplFreeUrl]);
+  assert.equal(header(requests[0].options, "authorization"), undefined);
+  assert.deepEqual(JSON.parse(requests[0].options.body), {
+    text: ["Hello"], target_lang: "fr", usage_type: "translate", source_lang: "en-US",
+  });
+
+  get("target").value = "de";
+  get("target").listeners.change();
+  await settle();
+  assert.equal(settings.deeplFreeTranslationLanguages.target, "de");
+  assert.equal(settings.googleTranslationLanguages.target, "es");
+});
+
+test("switching providers preserves credentials, language preferences, and does not cross-send text", async () => {
+  const { get, requests, settings } = await openPopup({
+    serviceToken: "local-test-token",
+    googleTranslationLanguages: { source: "en", target: "es" },
+    deeplFreeTranslationLanguages: { source: "en-us", target: "fr" },
+    translationLanguages: { source: "es", target: "en" },
+  });
+  get("input").value = "Hello";
+  get("input").listeners.input();
+  await get("translate").listeners.click();
+  assert.equal(get("output").value, "Hola");
+  assert.deepEqual(requests.map(({ url }) => url), [googleTranslateUrl]);
+
+  await selectProvider(get, "deeplFree");
+  assert.equal(settings.translationProvider, "deeplFree");
+  assert.equal(get("target").value, "fr");
+  assert.equal(get("output").value, "");
+  assert.equal(get("google-attribution").hidden, true);
+  assert.equal(requests.length, 1);
+  await get("translate").listeners.click();
+  assert.equal(requests.at(-1).url, deeplFreeUrl);
+  assert.equal(header(requests.at(-1).options, "authorization"), undefined);
+
+  await selectProvider(get, "deepl");
+  assert.equal(settings.translationProvider, "deepl");
+  assert.equal(get("active-provider").textContent, "DeepL API");
+  assert.equal(get("active-provider").dataset.provider, "deepl");
+  assert.equal(get("source").value, "es");
+  assert.equal(get("target").value, "en");
+  assert.equal(get("deepl-settings").hidden, false);
+  assert.equal(get("google-settings").hidden, true);
+  assert.equal(requests.at(-1).url, "http://127.0.0.1:8787/status");
+  assert.equal(header(requests.at(-1).options, "authorization"), "Bearer local-test-token");
+  await get("translate").listeners.click();
+  assert.equal(requests.at(-1).url, "http://127.0.0.1:8787/translate");
+  assert.equal(header(requests.at(-1).options, "authorization"), "Bearer local-test-token");
+  assert.equal(get("google-attribution").hidden, true);
+  assert.equal(settings.serviceToken, "local-test-token");
+
+  const before = requests.length;
+  await selectProvider(get, "google");
+  assert.equal(get("active-provider").textContent, "Google Translate");
+  assert.equal(get("active-provider").dataset.provider, "google");
+  assert.equal(get("target").value, "es");
+  assert.equal(requests.length, before);
+  assert.equal(get("google-settings").hidden, false);
+  assert.equal(settings.serviceToken, "local-test-token");
+});
+
+test("direct provider failures are shown and never fall back to another provider", async () => {
+  const google = await openPopup({
+    googleTranslationLanguages: { source: "en", target: "es" },
+  }, {
+    google: async () => new Response("", { status: 503 }),
+  });
+  google.get("input").value = "Hello";
+  google.get("input").listeners.input();
+  await google.get("translate").listeners.click();
+  assert.match(google.get("status").textContent, /Google Translate is unavailable/);
+  assert.equal(google.get("status").dataset.tone, "error");
+  assert.equal(google.get("output").value, "");
+  assert.deepEqual(google.requests.map(({ url }) => url), [googleTranslateUrl]);
+  assert.equal(google.get("translate").disabled, false);
+
+  const deepl = await openPopup({
+    translationProvider: "deeplFree",
+    deeplFreeTranslationLanguages: { source: "en", target: "es" },
+  }, {
+    deeplFree: async () => new Response("", { status: 503 }),
+  });
+  deepl.get("input").value = "Hello";
+  deepl.get("input").listeners.input();
+  await deepl.get("translate").listeners.click();
+  assert.match(deepl.get("status").textContent, /DeepL · Experimental is unavailable/);
+  assert.equal(deepl.get("status").dataset.tone, "error");
+  assert.deepEqual(deepl.requests.map(({ url }) => url), [deeplFreeUrl]);
+});
+
+test("the provider selection stays visible while saving and rolls back on error", async () => {
+  let rejectSave;
+  const pendingSave = new Promise((resolve, reject) => { rejectSave = reject; });
+  const { get } = await openPopup({}, {}, () => pendingSave);
+  const select = get("provider");
+  select.value = "deeplFree";
+  select.listeners.change();
+  await settle();
+
+  assert.equal(select.disabled, true);
+  assert.equal(select.value, "deeplFree");
+  rejectSave(new Error("Storage write failed"));
+  await waitFor(() => !select.disabled);
+
+  assert.equal(select.value, "google");
+  assert.equal(get("active-provider").textContent, "Google Translate");
+  assert.match(get("settings-status").textContent, /Could not save/);
+});
+
+test("the bilingual counter blocks oversized requests and clearing restores the idle result", async () => {
+  const { get, requests, focused } = await openPopup({
+    language: "es",
+    googleTranslationLanguages: { source: "auto", target: "es" },
+  });
+  const input = get("input");
+  assert.equal(input.placeholder, "Escribe o pega texto");
+  assert.match(get("status").textContent, /Introduce texto/);
+
+  input.value = "🌍".repeat(5001);
+  input.listeners.input();
+  assert.match(get("character-count").textContent, /5001 \/ 5000 caracteres/);
+  assert.match(get("limit-warning").textContent, /supera el límite/);
+  assert.equal(input["aria-invalid"], "true");
+  assert.equal(get("translate").disabled, true);
+  await get("translate").listeners.click();
+  assert.equal(requests.length, 0);
+
+  input.value = "Hello";
+  input.listeners.input();
+  assert.equal(get("limit-warning").textContent, "");
+  assert.equal(input["aria-invalid"], "false");
+  assert.equal(get("translate").disabled, false);
+  await get("translate").listeners.click();
+  assert.match(get("status").textContent, /Idioma detectado/);
+  assert.equal(get("copy").disabled, false);
+
+  get("clear").listeners.click();
+  assert.equal(get("output").value, "");
+  assert.equal(get("copy").disabled, true);
+  assert.match(get("status").textContent, /Introduce texto/);
+  assert.equal(focused(), "input");
+});
+
+test("the setup notice opens DeepL settings and returns focus to its trigger", async () => {
+  const { get, requests, focused } = await openPopup({ translationProvider: "deepl" });
+  assert.equal(get("provider").value, "deepl");
+  assert.equal(get("setup-settings").hidden, false);
+  assert.match(get("local-status").textContent, /Start the local service/);
+  assert.match(get("account-status").textContent, /Connect the local service first/);
+  assert.equal(get("credentials").disabled, true);
+  assert.equal(get("deepl-settings").hidden, false);
+  assert.equal(get("deepl-free-settings").hidden, true);
+  assert.equal(requests.length, 0);
+
+  get("setup-settings").listeners.click();
+  assert.equal(get("translator").hidden, true);
+  assert.equal(get("settings").hidden, false);
+  assert.equal(focused(), "close-settings");
+  get("close-settings").listeners.click();
+  assert.equal(get("translator").hidden, false);
+  assert.equal(get("settings").hidden, true);
+  assert.equal(focused(), "setup-settings");
+});
+
+test("DeepL Experimental swaps generic Chinese detection to a supported target", async () => {
+  const { get } = await openPopup({
+    translationProvider: "deeplFree",
+    deeplFreeTranslationLanguages: { source: "auto", target: "fr" },
+  }, {
+    deeplFree: async () => Response.json({
+      translations: [{ text: "Hola", detected_source_language: "zh" }],
+    }),
+  });
+  get("input").value = "你好";
+  get("input").listeners.input();
+  await get("translate").listeners.click();
+  assert.match(get("status").textContent, /Detected language: Chinese/);
+
+  get("swap").listeners.click();
+  assert.equal(get("source").value, "fr");
+  assert.equal(get("target").value, "zh-hans");
+  assert.equal(get("input").value, "Hola");
+  assert.equal(get("output").value, "");
+});
+
+test("a saved DeepL API connection failure does not leave Google languages in the selects", async () => {
+  const { get, requests } = await openPopup({
+    translationProvider: "deepl",
+    serviceToken: "local-test-token",
+    translationLanguages: { source: "es", target: "en" },
+  }, {
+    status: async () => { throw new TypeError("offline"); },
+  });
+  assert.equal(get("provider").value, "deepl");
+  assert.deepEqual(get("source").options.map((option) => option.value), ["auto"]);
+  assert.equal(get("target").options.length, 0);
+  assert.equal(get("source").disabled, true);
+  assert.equal(get("target").disabled, true);
+  assert.equal(get("swap").disabled, true);
+  assert.match(get("connection-status").textContent, /Could not reach the local service/);
+  assert.equal(get("setup-settings").hidden, false);
+  assert.deepEqual(requests.map(({ url }) => url), ["http://127.0.0.1:8787/status"]);
+});
+
+test("DeepL API connect, key validation, removal, translation, and disconnect keep credentials private", async () => {
+  const token = "a".repeat(64);
+  let endpoint = "";
+  const languages = { source: ["en", "es"], target: ["en", "es"] };
+  const statusHandler = async () => Response.json({ ...(endpoint ? { endpoint } : {}), languages });
+  const keyHandler = async (url, options) => {
+    assert.equal(header(options, "authorization"), `Bearer ${token}`);
+    if (options.method === "PUT") {
+      const body = JSON.parse(options.body);
+      assert.deepEqual(body, { endpoint: "pro", key: "deepl-secret" });
+      endpoint = body.endpoint;
+      return Response.json({ endpoint, languages });
+    }
+    if (options.method === "DELETE") {
+      endpoint = "";
+      return Response.json({ languages });
+    }
+    throw new Error(`Unexpected key method: ${options.method}`);
+  };
+  const { get, requests, settings, permissionRequests } = await openPopup({
+    translationProvider: "deepl",
+    translationLanguages: { source: "es", target: "en" },
+  }, { status: statusHandler, key: keyHandler });
+  assert.equal(get("provider").value, "deepl");
+  assert.equal(get("setup-settings").hidden, false);
+
+  get("token").value = token;
+  get("pair-form").listeners.submit({ preventDefault() {} });
+  await waitFor(() => settings.serviceToken === token && /Local service connected/.test(get("local-status").textContent));
+  assert.equal(permissionRequests.length, 1);
+  assert.equal(permissionRequests[0].type, "request");
+  assert.deepEqual(Array.from(permissionRequests[0].origins), ["http://127.0.0.1/*"]);
+  assert.equal(header(requests.at(-1).options, "authorization"), `Bearer ${token}`);
+  assert.match(get("account-status").textContent, /Choose Free or Pro/);
+  assert.equal(get("credentials").disabled, false);
+
+  get("endpoint").value = "pro";
+  get("key").value = "deepl-secret";
+  get("key-form").listeners.submit({ preventDefault() {} });
+  await waitFor(() => /DeepL API key configured/.test(get("account-status").textContent));
+  assert.equal(get("key").value, "");
+  assert.equal(get("credentials").disabled, false);
+  assert.equal(get("setup-settings").hidden, true);
+
+  get("input").value = "Hello";
+  get("input").listeners.input();
+  await get("translate").listeners.click();
+  assert.equal(get("output").value, "Hola");
+  assert.equal(requests.at(-1).url, "http://127.0.0.1:8787/translate");
+  assert.equal(header(requests.at(-1).options, "authorization"), `Bearer ${token}`);
+
+  get("remove-key").listeners.click();
+  await waitFor(() => /Choose Free or Pro/.test(get("account-status").textContent));
+  assert.equal(get("setup-settings").hidden, false);
+
+  get("disconnect").listeners.click();
+  await waitFor(() => /Start the local service/.test(get("local-status").textContent));
+  assert.equal("serviceToken" in settings, false);
+  assert.match(get("account-status").textContent, /Connect the local service first/);
+  assert.equal(permissionRequests.at(-1).type, "remove");
+  assert.deepEqual(Array.from(permissionRequests.at(-1).origins), ["http://127.0.0.1/*"]);
+  assert.equal(requests.filter(({ url }) => url.endsWith("/key")).length, 2);
+});
+
+test("DeepL API connection is not stored when localhost access is denied", async () => {
+  const { get, requests, settings, permissionRequests } = await openPopup({
+    translationProvider: "deepl",
+  }, {
+    permissionsRequest: async () => false,
+  });
+  get("token").value = "b".repeat(64);
+  get("pair-form").listeners.submit({ preventDefault() {} });
+  await waitFor(() => get("local-status").dataset.tone === "error");
+  assert.match(get("local-status").textContent, /Allow access to the local service/);
+  assert.equal("serviceToken" in settings, false);
+  assert.equal(requests.length, 0);
+  assert.equal(permissionRequests.length, 1);
+  assert.equal(permissionRequests[0].type, "request");
+  assert.deepEqual(Array.from(permissionRequests[0].origins), ["http://127.0.0.1/*"]);
+});
+
+test("DeepL API translation errors are shown in the popup", async () => {
+  const { get } = await openPopup({
+    translationProvider: "deepl",
+    serviceToken: "local-test-token",
+    translationLanguages: { source: "en", target: "es" },
+  }, {
+    deeplApi: async () => Response.json({ error: "quota" }, { status: 429 }),
+  });
+  get("input").value = "Hello";
+  get("input").listeners.input();
+  await get("translate").listeners.click();
+  assert.match(get("status").textContent, /DeepL API quota has been reached/);
+  assert.equal(get("status").dataset.tone, "error");
+  assert.equal(get("output").value, "");
+});
+
+test("the popup follows the launcher language and ignores other extensions", async () => {
+  const overrides = { launcherLanguage: "es" };
+  const ui = await openPopup({ language: "en" }, overrides);
+  assert.equal(ui.get("language").value, "es");
+  assert.equal(ui.get("language").disabled, true);
+  assert.equal(ui.get("launcher-language").hidden, false);
+  assert.match(ui.get("status").textContent, /Introduce texto/);
+
+  assert.equal(ui.receiveLauncherMessage({ type: "jk:language-changed" }, "unrelated"), undefined);
+  assert.match(ui.get("status").textContent, /Introduce texto/);
+  overrides.launcherLanguage = "en";
+  assert.deepEqual(
+    { ...ui.receiveLauncherMessage({ type: "jk:language-changed" }, "djcfkocpgemefcpggkbdpdclbegblcme") },
+    { ok: true },
+  );
+  await waitFor(() => /Enter text to get started/.test(ui.get("status").textContent));
+  assert.equal(ui.get("language").value, "en");
+});

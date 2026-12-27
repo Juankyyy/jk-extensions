@@ -1,11 +1,19 @@
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("../fonts/space-grotesk-latin.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  font-family: "Space Grotesk", system-ui, sans-serif;
 }
 
 body {
   margin: 0;
   padding: 32px 20px;
+  font-family: inherit;
 }
 
 main {
@@ -30,6 +38,10 @@ label {
 
 input {
   margin-top: 4px;
+}
+
+select {
+  font-family: inherit;
 }
 
 small {

@@ -144,6 +144,8 @@ check [spec.md](spec.md) and the project conventions in [AGENTS.md](AGENTS.md).
 
 [GPL-3.0](LICENSE) — free to use, study, share and improve.
 
+The bundled [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk) font is licensed separately under the [SIL Open Font License 1.1](launcher/fonts/OFL-Space-Grotesk.txt). Each package includes a copy of the font license.
+
 ---
 
 <p align="center">⭐ <strong>Finding it useful?</strong> A star helps other people discover the project.</p>

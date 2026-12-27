@@ -1,7 +1,7 @@
 export const messages = {
   source: ["From", "Origen"],
   target: ["To", "Destino"],
-  auto: ["Detect automatically", "Detectar automáticamente"],
+  auto: ["Detect automatically", "Detectar idioma"],
   swap: ["Swap languages", "Intercambiar idiomas"],
   input: ["Text to translate", "Texto para traducir"],
   inputPlaceholder: ["Type or paste text", "Escribe o pega texto"],

@@ -1,3 +1,10 @@
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("fonts/space-grotesk-latin.woff2") format("woff2");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light dark;
   --surface: #f2f5fb;
@@ -10,7 +17,7 @@
   --accent: #1d50bb;
   --accent-surface: #e0eaff;
   --danger: #a21e36;
-  font: 14px/1.45 system-ui, sans-serif;
+  font: 14px/1.45 "Space Grotesk", system-ui, sans-serif;
   color: var(--text);
   background: var(--surface);
 }
@@ -31,7 +38,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; }
+body { margin: 0; font-family: inherit; }
 h1, h2, p { margin: 0; }
 h1 { font-size: 1.25rem; line-height: 1.2; }
 h2 { font-size: 1rem; }

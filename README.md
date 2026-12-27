@@ -44,7 +44,7 @@ The launcher and compatible JK extensions default to English. Choose **Settings 
 
 Type or paste text in the popup to translate automatically after a short pause. Search and favorite languages, see the detected language in the source picker, swap languages, and copy the result. Use the provider badge to switch providers or read the active provider’s disclosure. Google Translate is the default and works without an account, API key, or service setup. **DeepL · Experimental** offers free translations without an API key, and **DeepL API** uses your own account through an optional local companion. The free providers use public web endpoints that may be rate-limited or change without notice. See the [service setup](services/translate/README.md).
 
-### <img src="extensions/volume/icons/icon-32.png" alt="" width="32" height="32"> JK Volume
+### <img src="extensions/volume/icons/icon-32.png" alt="" width="32" height="32" align="absmiddle"> JK Volume
 
 Open JK Volume from the browser’s extensions menu to adjust the active tab. You do not need to pin it.
 
@@ -54,7 +54,7 @@ Open JK Volume from the browser’s extensions menu to adjust the active tab. Yo
 - Set a maximum volume in the extension's local settings. Requires the APIs available
   in Chromium 116 or later; support varies by browser.
 
-### <img src="assets/youtube-tweaks.png" alt="" width="32" height="32"> JK YouTube
+### <img src="extensions/youtube-tweaks/icons/icon-32.png" alt="" width="32" height="32" align="absmiddle"> JK YouTube
 
 Lightweight improvements for YouTube.
 

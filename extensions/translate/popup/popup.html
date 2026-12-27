@@ -12,19 +12,63 @@
     <div class="brand">
       <img class="brand-mark" src="../icons/icon-48.png" srcset="../icons/icon-128.png 2x" width="36" height="36" alt="">
       <h1>JK Translate</h1>
-      <span id="active-provider" class="provider-pill" data-provider="google" data-message="googleProvider">Google Translate</span>
+      <div id="provider-tools" class="provider-tools">
+        <button id="active-provider" class="provider-pill" type="button" data-provider="google" popovertarget="provider-picker" disabled>
+          <span id="active-provider-name" data-message="googleProvider">Google Translate</span><span aria-hidden="true">▾</span>
+        </button>
+        <button id="provider-info" class="info-button" type="button" aria-label="About this provider" aria-controls="provider-help" aria-expanded="false">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="6"/>
+            <path d="M8 7.5v3.5M8 5h.01"/>
+          </svg>
+        </button>
+        <section id="provider-help" class="provider-help settings-card" popover="manual" tabindex="0" aria-labelledby="provider-help-title">
+          <h3 id="provider-help-title">Google Translate</h3>
+          <div id="provider-disclosure">
+            <p id="provider-help-text"></p>
+            <p id="provider-disclaimer"></p>
+          </div>
+        </section>
+        <div id="provider-picker" class="picker provider-picker" popover aria-labelledby="provider-picker-title">
+          <h2 id="provider-picker-title" data-message="provider">Translation provider</h2>
+          <div id="provider-choices" role="group" aria-labelledby="provider-picker-title">
+            <button id="choose-google" type="button" data-provider-choice="google" data-message="googleProvider" aria-pressed="true">Google Translate</button>
+            <button id="choose-deeplFree" type="button" data-provider-choice="deeplFree" data-message="deeplFreeProvider" aria-pressed="false">DeepL · Experimental</button>
+            <button id="choose-deepl" type="button" data-provider-choice="deepl" data-message="deeplProvider" aria-pressed="false">DeepL API</button>
+          </div>
+        </div>
+      </div>
     </div>
-    <button id="open-settings" class="secondary" type="button" aria-controls="settings" data-message="settings">Settings</button>
+    <button id="open-settings" class="secondary settings-button" type="button" aria-controls="settings" aria-label="Settings" title="Settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10 3h4l.6 2.6 1.3.7 2.5-.8 2 3.5-1.9 1.8v2.4l1.9 1.8-2 3.5-2.5-.8-1.3.7L14 21h-4l-.6-2.6-1.3-.7-2.5.8-2-3.5 1.9-1.8v-2.4L3.6 9l2-3.5 2.5.8 1.3-.7L10 3Z"/>
+        <circle cx="12" cy="12" r="3"/>
+      </svg>
+    </button>
   </header>
   <main id="translator">
     <div class="languages">
-      <label><span data-message="source">From</span><select id="source" disabled></select></label>
+      <div class="language-field">
+        <span id="source-label" data-message="source">From</span>
+        <button id="source" class="language-trigger" type="button" aria-labelledby="source-label source" popovertarget="source-picker" disabled></button>
+        <div id="source-picker" class="picker language-picker" popover aria-labelledby="source-label">
+          <input id="source-search" type="search" aria-label="Search languages" autofocus>
+          <div id="source-list" class="language-list"></div>
+        </div>
+      </div>
       <button id="swap" class="swap" type="button" aria-label="Swap languages" title="Swap languages" disabled>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 8h16m-4-4 4 4-4 4m4 4H4m4-4-4 4 4 4"/>
         </svg>
       </button>
-      <label><span data-message="target">To</span><select id="target" disabled></select></label>
+      <div class="language-field">
+        <span id="target-label" data-message="target">To</span>
+        <button id="target" class="language-trigger" type="button" aria-labelledby="target-label target" popovertarget="target-picker" disabled></button>
+        <div id="target-picker" class="picker language-picker" popover aria-labelledby="target-label">
+          <input id="target-search" type="search" aria-label="Search languages" autofocus>
+          <div id="target-list" class="language-list"></div>
+        </div>
+      </div>
     </div>
     <div class="connection-notice">
       <p id="connection-status" role="status"></p>
@@ -49,6 +93,7 @@
       </div>
       <textarea id="output" rows="4" dir="auto" aria-describedby="status" readonly></textarea>
       <div class="panel-footer result-footer">
+        <span id="translation-spinner" class="spinner" aria-hidden="true" hidden></span>
         <p id="status" role="status">Enter text to get started.</p>
         <p id="google-attribution" hidden>
           <a href="https://translate.google.com/" target="_blank" rel="noopener noreferrer" data-message="googleAttribution">Powered by Google Translate</a>
@@ -60,22 +105,6 @@
     <div class="settings-header">
       <h2 id="settings-title" data-message="settings">Settings</h2>
       <button id="close-settings" class="secondary" type="button" data-message="backToTranslation">Back to translation</button>
-    </div>
-    <label id="provider-setting" class="settings-card field"><span data-message="provider">Translation provider</span>
-      <select id="provider">
-        <option value="google" data-message="googleProvider">Google Translate</option>
-        <option value="deeplFree" data-message="deeplFreeProvider">DeepL · Experimental</option>
-        <option value="deepl" data-message="deeplProvider">DeepL API</option>
-      </select>
-    </label>
-    <div id="google-settings" class="settings-card" hidden>
-      <h3>Google Translate</h3>
-      <p data-message="googleDisclosure">Text is sent directly to Google when you translate. No account is required. Google controls availability and rate limits.</p>
-      <p data-message="googleDisclaimer">This service may contain translations powered by Google. Google disclaims all warranties related to the translations, express or implied, including any warranties of accuracy, reliability, and any implied warranties of merchantability, fitness for a particular purpose and noninfringement.</p>
-    </div>
-    <div id="deepl-free-settings" class="settings-card" hidden>
-      <h3>DeepL · Experimental</h3>
-      <p data-message="deeplFreeDisclosure">Text is sent directly to DeepL without an API key when you translate. This experimental provider uses an undocumented endpoint and may be rate-limited, change, or stop working.</p>
     </div>
     <div id="deepl-settings" hidden>
       <form id="pair-form" class="settings-card" aria-labelledby="local-title">
@@ -100,7 +129,6 @@
             <button id="remove-key" class="secondary" type="button" data-message="removeKey" disabled>Remove key</button>
           </div>
         </fieldset>
-        <p data-message="disclosure">When you translate, the local service sends the text to DeepL.</p>
       </form>
     </div>
     <div class="settings-card">

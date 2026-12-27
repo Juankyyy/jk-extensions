@@ -5,6 +5,8 @@ const launcherId = "djcfkocpgemefcpggkbdpdclbegblcme";
 const service = "http://127.0.0.1:8787";
 const origin = "http://127.0.0.1/*";
 const characterLimit = 5000;
+const translationDelay = 500;
+const spinnerDelay = 150;
 const directProviders = createDirectProviders();
 const preferenceKeys = {
   google: "googleTranslationLanguages",
@@ -30,11 +32,18 @@ let account = null;
 let provider = "google";
 let ready = false;
 let saving = false;
-let translating = false;
 let detected = "";
 let revision = 0;
 let languageRevision = 0;
 let translationRequest;
+let deepLRequest;
+let translationTimer;
+let spinnerTimer;
+let queued = false;
+let composing = false;
+let favorites = new Set();
+let savingFavorite = false;
+let displayNames = new Intl.DisplayNames(language, { type: "language" });
 const notices = new Map();
 
 function t(key) {
@@ -43,7 +52,7 @@ function t(key) {
 
 function languageName(code) {
   try {
-    return new Intl.DisplayNames(language, { type: "language" }).of(code);
+    return displayNames.of(code);
   } catch {
     return code;
   }
@@ -88,16 +97,113 @@ function canonicalCode(codes, value) {
   return codes.find((code) => code.toLowerCase() === wanted) ?? null;
 }
 
-function populate(select, codes, value, fallback) {
-  const options = [...new Set(codes)].map((code) => new Option(
-    code === "auto" ? t("auto") : languageName(code), code,
-  )).sort((a, b) => a.value === "auto" ? -1 : b.value === "auto" ? 1 : a.text.localeCompare(b.text, language));
-  select.replaceChildren(...options);
-  const selected = canonicalCode(codes, value)
-    ?? canonicalCode(codes, fallback)
-    ?? (codes.includes("auto") ? "auto" : codes[0])
-    ?? "";
-  select.value = selected;
+function languageCodes(field) {
+  const codes = providerLanguages()?.[field.id] ?? [];
+  return [...new Set(field === source ? ["auto", ...codes] : codes)];
+}
+
+function renderLanguageLabel(field) {
+  field.textContent = field.value === "auto"
+    ? (detected ? t("detectedLanguage").replace("{language}", languageName(detected)) : t("auto"))
+    : (field.value ? languageName(field.value) : "—");
+  field.title = field.textContent;
+  if (field === source) {
+    const auto = $("source-list").querySelector('[data-code="auto"]');
+    if (auto) auto.textContent = detected
+      ? t("detectAgain").replace("{language}", languageName(detected)) : t("auto");
+  }
+}
+
+function renderLanguageList(field, focusCode) {
+  const picker = $(`${field.id}-picker`);
+  const list = $(`${field.id}-list`);
+  const query = $(`${field.id}-search`).value.trim().toLocaleLowerCase(language);
+  const entries = languageCodes(field).map((code) => ({
+    code,
+    name: code === "auto"
+      ? (detected ? t("detectAgain").replace("{language}", languageName(detected)) : t("auto"))
+      : languageName(code),
+  })).filter(({ code, name }) => !query || code === "auto" || name.toLocaleLowerCase(language).includes(query));
+  const manual = entries.filter(({ code }) => code !== "auto")
+    .sort((a, b) => a.name.localeCompare(b.name, language));
+  const starred = ({ code }) => favorites.has(code.toLowerCase());
+  let focusButton;
+
+  function group(items, title) {
+    if (!items.length) return;
+    const section = document.createElement("div");
+    section.className = "language-group";
+    if (title) {
+      const heading = document.createElement("h3");
+      heading.textContent = t(title);
+      section.append(heading);
+    }
+    for (const { code, name } of items) {
+      const row = document.createElement("div");
+      row.className = "language-row";
+      const select = document.createElement("button");
+      select.type = "button";
+      select.className = "language-choice";
+      select.dataset.code = code;
+      select.textContent = name;
+      select.setAttribute("aria-pressed", String(field.value === code));
+      select.addEventListener("click", () => {
+        picker.hidePopover();
+        field.focus();
+        if (code === field.value) return;
+        field.value = code;
+        renderLanguageLabel(field);
+        void persistLanguages();
+        scheduleTranslation();
+      });
+      row.append(select);
+      if (code !== "auto") {
+        const favorite = document.createElement("button");
+        favorite.type = "button";
+        favorite.className = "favorite";
+        favorite.textContent = starred({ code }) ? "★" : "☆";
+        favorite.setAttribute("aria-label", t("favoriteLanguage").replace("{language}", name));
+        favorite.setAttribute("aria-pressed", String(starred({ code })));
+        favorite.addEventListener("click", () => void toggleFavorite(field, code));
+        row.append(favorite);
+        if (code === focusCode) focusButton = favorite;
+      }
+      section.append(row);
+    }
+    list.append(section);
+  }
+
+  list.replaceChildren();
+  group(entries.filter(({ code }) => code === "auto"));
+  const pinned = manual.filter(starred);
+  group(pinned, "favoriteLanguages");
+  group(manual.filter((entry) => !starred(entry)), pinned.length ? "otherLanguages" : "allLanguages");
+  if (!manual.length && query) {
+    const empty = document.createElement("p");
+    empty.textContent = t("noLanguages");
+    list.append(empty);
+  }
+  focusButton?.focus();
+}
+
+async function toggleFavorite(field, code) {
+  if (savingFavorite) return;
+  const previous = favorites;
+  const next = new Set(previous);
+  const key = code.toLowerCase();
+  if (!next.delete(key)) next.add(key);
+  savingFavorite = true;
+  favorites = next;
+  renderLanguageList(field, code);
+  try {
+    await chrome.storage.local.set({ favoriteTranslationLanguages: [...next] });
+  } catch {
+    favorites = previous;
+    if ($(`${field.id}-picker`).matches(":popover-open")) renderLanguageList(field, code);
+    show(status, "storage", null, "error");
+  } finally {
+    savingFavorite = false;
+  }
 }
 
 function providerLanguages() {
@@ -107,10 +213,14 @@ function providerLanguages() {
 }
 
 function renderLanguages() {
-  const languages = providerLanguages();
-  populate(source, ["auto", ...(languages?.source ?? [])], preferences.source, "auto");
-  const targets = languages?.target ?? [];
-  populate(target, targets, preferences.target, reverseCode(language, targets));
+  for (const field of [source, target]) {
+    const codes = languageCodes(field);
+    field.value = canonicalCode(codes, preferences[field.id])
+      ?? (field === target ? reverseCode(language, codes) : "auto")
+      ?? codes[0] ?? "";
+    renderLanguageLabel(field);
+    if ($(`${field.id}-picker`).matches(":popover-open")) renderLanguageList(field);
+  }
 }
 
 async function refreshLanguage() {
@@ -122,18 +232,32 @@ async function refreshLanguage() {
   if (request !== languageRevision) return;
   const followsLauncher = ["en", "es"].includes(launcher?.language);
   language = (followsLauncher ? launcher.language : local?.language) === "es" ? "es" : "en";
+  displayNames = new Intl.DisplayNames(language, { type: "language" });
   document.documentElement.lang = language;
   for (const element of document.querySelectorAll("[data-message]")) {
     element.textContent = t(element.dataset.message);
   }
   $("swap").title = t("swap");
   $("swap").setAttribute("aria-label", t("swap"));
+  $("open-settings").title = t("settings");
+  $("open-settings").setAttribute("aria-label", t("settings"));
   input.placeholder = t("inputPlaceholder");
   $("language").value = language;
   $("language").disabled = followsLauncher || !local;
   $("launcher-language").hidden = !followsLauncher;
+  for (const field of [source, target]) {
+    const search = $(`${field.id}-search`);
+    search.placeholder = t("searchLanguages");
+    search.setAttribute("aria-label", t("searchLanguages"));
+  }
+  $("provider-info").setAttribute("aria-label", t("providerInfo"));
+  renderProvider();
   for (const [element, { key, detail, tone }] of notices) show(element, key, detail, tone);
-  renderLanguages();
+  if (!ready) renderLanguages();
+  else for (const field of [source, target]) {
+    renderLanguageLabel(field);
+    if ($(`${field.id}-picker`).matches(":popover-open")) renderLanguageList(field);
+  }
   renderCounter([...input.value].length);
 }
 
@@ -141,18 +265,10 @@ function updateControls() {
   const languages = providerLanguages();
   const configured = Boolean(languages?.target?.length);
   const count = [...input.value].length;
-  $("translate").disabled = !ready || !configured || !input.value.trim() || count > characterLimit || translating || saving;
+  $("translate").disabled = !canTranslate() || translationRequest?.revision === revision || queued;
   $("clear").disabled = !count;
   renderCounter(count);
-  const providerPill = $("active-provider");
-  if (providerPill.dataset.provider !== provider) {
-    providerPill.dataset.provider = provider;
-    providerPill.dataset.message = `${provider}Provider`;
-    providerPill.textContent = t(providerPill.dataset.message);
-  }
-  $("provider").disabled = !ready || saving;
-  $("google-settings").hidden = provider !== "google";
-  $("deepl-free-settings").hidden = provider !== "deeplFree";
+  renderProvider();
   $("deepl-settings").hidden = provider !== "deepl";
   $("swap").disabled = !ready || !configured || saving;
   source.disabled = target.disabled = !ready || !configured || saving;
@@ -161,6 +277,21 @@ function updateControls() {
   $("credentials").disabled = !account || saving || provider !== "deepl";
   $("disconnect").disabled = !token || saving || provider !== "deepl";
   $("remove-key").disabled = !account?.endpoint || saving || provider !== "deepl";
+}
+
+function renderProvider() {
+  const name = t(`${provider}Provider`);
+  const disclosure = { google: "googleDisclosure", deeplFree: "deeplFreeDisclosure", deepl: "disclosure" }[provider];
+  $("active-provider").dataset.provider = provider;
+  $("active-provider").disabled = !ready;
+  $("active-provider-name").textContent = name;
+  $("provider-help-title").textContent = name;
+  $("provider-help-text").textContent = t(disclosure);
+  $("provider-disclaimer").textContent = provider === "google" ? t("googleDisclaimer") : "";
+  for (const choice of providerNames) {
+    $(`choose-${choice}`).disabled = !ready || saving;
+    $(`choose-${choice}`).setAttribute("aria-pressed", String(provider === choice));
+  }
 }
 
 function setAccount(next) {
@@ -200,15 +331,52 @@ async function request(path, { method = "GET", body, access = token, signal } = 
   return result;
 }
 
-function invalidate(resultMessage = input.value.trim() ? "waitingForTranslation" : "waitingForText") {
+function stopSpinner() {
+  clearTimeout(spinnerTimer);
+  spinnerTimer = undefined;
+  $("translation-spinner").hidden = true;
+  output.setAttribute("aria-busy", "false");
+}
+
+function showLoading() {
+  show(status, "translating");
+  output.setAttribute("aria-busy", "true");
+  const spinner = $("translation-spinner");
+  if (spinner.hidden && spinnerTimer === undefined) {
+    spinnerTimer = setTimeout(() => {
+      spinnerTimer = undefined;
+      spinner.hidden = false;
+    }, spinnerDelay);
+  }
+}
+
+function invalidate(keepLoading = false) {
   revision++;
-  translationRequest?.abort();
-  translating = false;
+  clearTimeout(translationTimer);
+  translationTimer = undefined;
+  queued = false;
+  if (translationRequest !== deepLRequest) translationRequest?.controller.abort();
+  translationRequest = undefined;
   output.value = "";
   attribution.hidden = true;
   detected = "";
-  show(status, resultMessage);
+  renderLanguageLabel(source);
+  if (!keepLoading || $("translation-spinner").hidden) {
+    stopSpinner();
+    show(status, input.value.trim() ? "waitingForTranslation" : "waitingForText");
+  }
   updateControls();
+}
+
+function canTranslate() {
+  return ready && !saving && !composing && Boolean(target.value && input.value.trim())
+    && [...input.value].length <= characterLimit;
+}
+
+function scheduleTranslation() {
+  const eligible = canTranslate();
+  invalidate(eligible);
+  if (eligible) translationTimer = setTimeout(() => void translate(), translationDelay);
 }
 
 async function changeSettings(action, feedback = settingsStatus) {
@@ -223,7 +391,6 @@ async function changeSettings(action, feedback = settingsStatus) {
     if ($("settings").hidden) report(status, error);
   } finally {
     saving = false;
-    $("provider").value = provider;
     updateControls();
   }
 }
@@ -274,9 +441,12 @@ const setupSettings = $("setup-settings");
 let settingsTrigger = openSettings;
 
 function showSettings(trigger) {
+  closePickers();
+  if (translationTimer !== undefined || translationRequest || queued) invalidate();
   settingsTrigger = trigger;
   $("translator").hidden = true;
   openSettings.hidden = true;
+  $("provider-tools").hidden = true;
   $("settings").hidden = false;
   $("close-settings").focus();
 }
@@ -288,16 +458,99 @@ $("close-settings").addEventListener("click", () => {
   $("settings").hidden = true;
   $("translator").hidden = false;
   openSettings.hidden = false;
+  $("provider-tools").hidden = false;
   (settingsTrigger.hidden ? openSettings : settingsTrigger).focus();
 });
 
-input.addEventListener("input", () => invalidate());
-for (const select of [source, target]) {
-  select.addEventListener("change", () => {
-    invalidate();
-    void persistLanguages();
+const pickerIds = ["source-picker", "target-picker", "provider-picker"];
+
+function closePickers() {
+  for (const id of pickerIds) $(id).hidePopover();
+  closeProviderHelp();
+}
+
+for (const trigger of [source, target, $("active-provider")]) {
+  const field = trigger === source || trigger === target;
+  const picker = $(field ? `${trigger.id}-picker` : "provider-picker");
+  picker.addEventListener("beforetoggle", (event) => {
+    if (event.newState !== "open") return;
+    picker.style.setProperty("--picker-top", `${trigger.getBoundingClientRect().bottom + 4}px`);
+    closeProviderHelp();
+    if (field) {
+      $(`${trigger.id}-search`).value = "";
+      renderLanguageList(trigger);
+    }
+  });
+  if (field) $(`${trigger.id}-search`).addEventListener("input", () => renderLanguageList(trigger));
+}
+const providerInfo = $("provider-info");
+const providerHelp = $("provider-help");
+let helpPinned = false;
+
+function showProviderHelp(replacePicker = false) {
+  if (providerHelp.matches(":popover-open")) return;
+  const openPicker = pickerIds.map($).find((picker) => picker.matches(":popover-open"));
+  if (openPicker && !replacePicker) return;
+  openPicker?.hidePopover();
+  providerHelp.style.setProperty("--help-top", `${providerInfo.getBoundingClientRect().bottom}px`);
+  providerHelp.showPopover();
+  providerInfo.setAttribute("aria-expanded", "true");
+}
+
+function closeProviderHelp() {
+  helpPinned = false;
+  providerHelp.hidePopover();
+  providerInfo.setAttribute("aria-expanded", "false");
+}
+
+function isProviderHelpTarget(target) {
+  return target === providerInfo || providerInfo.contains(target) || providerHelp.contains(target);
+}
+
+providerInfo.addEventListener("pointerenter", (event) => {
+  if (event.pointerType === "mouse") showProviderHelp();
+});
+providerInfo.addEventListener("focus", () => {
+  if (providerInfo.matches(":focus-visible")) showProviderHelp(true);
+});
+providerInfo.addEventListener("click", () => {
+  if (helpPinned) {
+    closeProviderHelp();
+    return;
+  }
+  showProviderHelp(true);
+  helpPinned = providerHelp.matches(":popover-open");
+});
+for (const element of [providerInfo, providerHelp]) {
+  element.addEventListener("pointerleave", (event) => {
+    if (helpPinned || isProviderHelpTarget(event.relatedTarget)) return;
+    if (providerInfo.matches(":focus-visible") || providerHelp.matches(":focus-within")) return;
+    closeProviderHelp();
+  });
+  element.addEventListener("focusout", (event) => {
+    if (isProviderHelpTarget(event.relatedTarget)) return;
+    if (providerInfo.matches(":hover") || providerHelp.matches(":hover")) return;
+    closeProviderHelp();
   });
 }
+document.addEventListener("pointerdown", (event) => {
+  if (!isProviderHelpTarget(event.target)) closeProviderHelp();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !providerHelp.matches(":popover-open")) return;
+  if (providerHelp.contains(event.target)) providerInfo.focus();
+  closeProviderHelp();
+});
+
+input.addEventListener("compositionstart", () => {
+  composing = true;
+  invalidate();
+});
+input.addEventListener("compositionend", () => {
+  composing = false;
+  scheduleTranslation();
+});
+input.addEventListener("input", scheduleTranslation);
 
 $("clear").addEventListener("click", () => {
   input.value = "";
@@ -321,8 +574,9 @@ $("swap").addEventListener("click", () => {
   source.value = nextSource;
   target.value = nextTarget;
   if (output.value) input.value = output.value;
-  invalidate();
   void persistLanguages();
+  renderLanguageLabel(target);
+  scheduleTranslation();
 });
 
 $("copy").addEventListener("click", async () => {
@@ -335,43 +589,60 @@ $("copy").addEventListener("click", async () => {
   }
 });
 
-$("translate").addEventListener("click", async () => {
+async function translate() {
+  clearTimeout(translationTimer);
+  translationTimer = undefined;
+  if (!canTranslate() || translationRequest?.revision === revision) return;
+  showLoading();
+  if (provider === "deepl" && deepLRequest) {
+    queued = true;
+    updateControls();
+    return;
+  }
+  queued = false;
   const text = input.value;
-  if ($("translate").disabled || !text.trim() || [...text].length > characterLimit) return;
-  invalidate("translating");
-  const current = revision;
+  const pair = { source: source.value, target: target.value };
   const activeProvider = provider;
-  translationRequest = new AbortController();
-  translating = true;
+  const active = { revision, controller: new AbortController() };
+  translationRequest = active;
+  if (activeProvider === "deepl") deepLRequest = active;
   updateControls();
   try {
     const result = activeProvider === "deepl"
       ? await request("/translate", {
         method: "POST",
-        body: { text, source: source.value, target: target.value },
-        signal: translationRequest.signal,
+        body: { text, ...pair },
+        signal: active.controller.signal,
       })
       : await directProviders[activeProvider].translate({
         text,
-        source: source.value,
-        target: target.value,
-        signal: translationRequest.signal,
+        ...pair,
+        signal: active.controller.signal,
       });
-    if (current !== revision) return;
+    if (active.revision !== revision) return;
     output.value = result.text;
     if (activeProvider === "google" && result.text) attribution.hidden = false;
-    detected = result.detected ?? "";
+    detected = pair.source === "auto" ? result.detected ?? "" : "";
+    renderLanguageLabel(source);
     if (!result.text) show(status, "emptyResult");
-    else show(status, source.value === "auto" && detected ? "detected" : "resultReady", detected, "success");
+    else show(status, detected ? "detected" : "resultReady", detected, "success");
   } catch (error) {
-    if (current === revision) report(status, error);
+    if (active.revision === revision) report(status, error);
   } finally {
-    if (current === revision) {
-      translating = false;
-      translationRequest = null;
+    if (deepLRequest === active) deepLRequest = undefined;
+    if (translationRequest === active) {
+      translationRequest = undefined;
+      stopSpinner();
       updateControls();
     }
+    if (queued) void translate();
   }
+}
+
+$("translate").addEventListener("click", () => {
+  if ($("translate").disabled) return;
+  invalidate(true);
+  return translate();
 });
 
 $("pair-form").addEventListener("submit", (event) => {
@@ -418,13 +689,13 @@ function storedSettings() {
     translationLanguages: {},
     googleTranslationLanguages: {},
     deeplFreeTranslationLanguages: {},
+    favoriteTranslationLanguages: [],
     translationProvider: "",
   }).catch(() => { throw new Error("storage"); });
 }
 
-$("provider").addEventListener("change", () => {
-  const next = $("provider").value;
-  if (!providerNames.has(next)) return;
+function chooseProvider(next) {
+  if (!providerNames.has(next) || next === provider || saving) return;
   void changeSettings(async () => {
     const stored = await storedSettings();
     await chrome.storage.local.set({ translationProvider: next }).catch(() => { throw new Error("storage"); });
@@ -441,7 +712,15 @@ $("provider").addEventListener("change", () => {
       reportConnection(error);
     }
   });
-});
+}
+
+for (const choice of providerNames) {
+  $(`choose-${choice}`).addEventListener("click", () => {
+    $("provider-picker").hidePopover();
+    $("active-provider").focus();
+    chooseProvider(choice);
+  });
+}
 
 $("language").addEventListener("change", async () => {
   try {
@@ -459,13 +738,14 @@ chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
 window.addEventListener("focus", refreshLanguage);
 
 show(status, "waitingForText");
-$("provider").value = provider;
 updateControls();
 await refreshLanguage();
 try {
   const stored = await storedSettings();
+  if (Array.isArray(stored.favoriteTranslationLanguages)) {
+    favorites = new Set(stored.favoriteTranslationLanguages.filter((code) => typeof code === "string").map((code) => code.toLowerCase()));
+  }
   provider = providerNames.has(stored.translationProvider) ? stored.translationProvider : "google";
-  $("provider").value = provider;
   preferences = stored[preferenceKeys[provider]] ?? {};
   token = stored.serviceToken;
   renderLanguages();

@@ -31,23 +31,46 @@ async function waitFor(predicate) {
 async function openPopup(settings = {}, overrides = {}, beforeSave = async () => {}) {
   const elements = new Map();
   let focused;
-  for (const [, attributes, id] of html.matchAll(/<(\w+\s[^>]*\bid="([^"]+)"[^>]*)>/g)) {
-    elements.set(id, {
+  function element(id, attributes = "") {
+    return {
+      id,
       hidden: /\bhidden\b/.test(attributes),
+      open: false,
       value: "",
-      options: [],
+      children: [],
       dataset: {},
       listeners: {},
+      style: { setProperty() {} },
       addEventListener(name, listener) { this.listeners[name] = listener; },
-      replaceChildren(...options) {
-        this.options = options;
-        this.value = options[0]?.value ?? "";
+      append(child) { this.children.push(child); },
+      contains(child) { return child === this || this.children.includes(child); },
+      replaceChildren(...children) { this.children = children; },
+      querySelector(selector) {
+        if (selector === '[data-code="auto"]') return this.children.flatMap((group) => group.children)
+          .flatMap((row) => row.children).find((button) => button.dataset.code === "auto");
+        return this;
       },
-      querySelector() { return this; },
       setAttribute(name, value) { this[name] = value; },
+      getAttribute(name) { return this[name]; },
       focus() { focused = id; },
-    });
+      matches(selector) {
+        if (selector === ":popover-open") return this.open;
+        return selector === ":focus-visible" && this.focusVisible === true;
+      },
+      hidePopover() { this.open = false; },
+      showPopover() {
+        this.listeners.beforetoggle?.({ newState: "open" });
+        this.open = true;
+      },
+      getBoundingClientRect() { return { bottom: 100 }; },
+    };
   }
+  for (const [, attributes, id] of html.matchAll(/<(\w+\s[^>]*\bid="([^"]+)"[^>]*)>/g)) {
+    elements.set(id, element(id, attributes));
+  }
+  let time = 0;
+  let timerId = 0;
+  const timers = new Map();
   const requests = [];
   const permissionRequests = [];
   let externalListener;
@@ -90,7 +113,13 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
     throw new Error(`Unexpected URL: ${url}`);
   };
   const context = {
-    document: { documentElement: {}, querySelectorAll: () => [], getElementById: (id) => elements.get(id) },
+    document: {
+      documentElement: {},
+      querySelectorAll: () => [],
+      getElementById: (id) => elements.get(id),
+      createElement: () => element(),
+      addEventListener() {},
+    },
     window: { addEventListener() {} },
     chrome: {
       storage: { local },
@@ -111,9 +140,11 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
         },
       },
     },
-    Option: class {
-      constructor(text, value) { Object.assign(this, { text, value }); }
+    setTimeout(callback, delay) {
+      timers.set(++timerId, { callback, at: time + delay });
+      return timerId;
     },
+    clearTimeout: (id) => timers.delete(id),
     AbortController,
     AbortSignal,
     Response,
@@ -126,6 +157,19 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
     permissionRequests,
     settings,
     focused: () => focused,
+    async advance(ms) {
+      const end = time + ms;
+      for (;;) {
+        const next = [...timers].sort((a, b) => a[1].at - b[1].at)[0];
+        if (!next || next[1].at > end) break;
+        const [id, { at, callback }] = next;
+        timers.delete(id);
+        time = at;
+        callback();
+        await settle();
+      }
+      time = end;
+    },
     receiveLauncherMessage(message, senderId) {
       let response;
       externalListener(message, { id: senderId }, (value) => { response = value; });
@@ -135,24 +179,27 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
 }
 
 async function selectProvider(get, value) {
-  get("provider").value = value;
-  get("provider").listeners.change();
-  await waitFor(() => !get("provider").disabled && get("provider").value === value);
+  const choice = get(`choose-${value}`);
+  choice.listeners.click();
+  await waitFor(() => !choice.disabled && choice["aria-pressed"] === "true");
+}
+
+function languageRows(get, field) {
+  get(`${field}-picker`).showPopover();
+  return get(`${field}-list`).children.flatMap((group) => group.children)
+    .filter((row) => row.className === "language-row");
 }
 
 test("the popup defaults to Google, makes no requests on open, and translates directly without credentials", async () => {
   const { get, requests } = await openPopup({
     googleTranslationLanguages: { source: "en", target: "es" },
   });
-  assert.equal(get("provider").value, "google");
-  assert.equal(get("provider").disabled, false);
-  assert.equal(get("provider-setting").hidden, false);
-  assert.ok(get("source").options.some((option) => option.value === "auto"));
-  assert.ok(get("source").options.some((option) => option.value === "en"));
-  assert.ok(get("target").options.some((option) => option.value === "es"));
+  assert.equal(get("choose-google")["aria-pressed"], "true");
+  assert.equal(get("active-provider").disabled, false);
+  assert.ok(languageRows(get, "source").some((row) => row.children[0].dataset.code === "auto"));
+  assert.ok(languageRows(get, "source").some((row) => row.children[0].dataset.code === "en"));
+  assert.ok(languageRows(get, "target").some((row) => row.children[0].dataset.code === "es"));
   assert.equal(get("target").value, "es");
-  assert.equal(get("google-settings").hidden, false);
-  assert.equal(get("deepl-free-settings").hidden, true);
   assert.equal(get("deepl-settings").hidden, true);
   assert.equal(requests.length, 0);
 
@@ -169,18 +216,172 @@ test("the popup defaults to Google, makes no requests on open, and translates di
   assert.match(get("status").textContent, /Translation ready/);
 });
 
+test("favorites are shared by both pickers and restored without duplicating languages", async () => {
+  const { get, settings } = await openPopup();
+  const spanish = languageRows(get, "source").find((row) => row.children[0].dataset.code === "es");
+  spanish.children[1].listeners.click();
+  await settle();
+  assert.deepEqual([...settings.favoriteTranslationLanguages], ["es"]);
+  const rows = languageRows(get, "target");
+  assert.equal(get("target-list").children[0].children[0].textContent, "Favorites");
+  assert.equal(rows[0].children[0].dataset.code, "es");
+  assert.equal(rows.filter((row) => row.children[0].dataset.code === "es").length, 1);
+  const reopened = await openPopup(settings);
+  assert.equal(languageRows(reopened.get, "target")[0].children[0].dataset.code, "es");
+});
+
+test("typing debounces translation, keeps one loader, and only updates detection from current text", async () => {
+  const complete = [];
+  const { get, requests, advance } = await openPopup({}, {
+    google: () => new Promise((resolve) => complete.push(resolve)),
+  });
+  const edit = (text) => {
+    get("input").value = text;
+    get("input").listeners.input();
+  };
+  edit("Bonjour");
+  await advance(499);
+  assert.equal(requests.length, 0);
+  await advance(1);
+  await advance(150);
+  assert.equal(get("translation-spinner").hidden, false);
+  edit("Hola");
+  await advance(300);
+  edit("Guten Tag");
+  complete[0](Response.json([["<pre>Old</pre>"], ["fr"]]));
+  await advance(499);
+  assert.equal(requests.length, 1);
+  assert.equal(get("translation-spinner").hidden, false);
+  assert.equal(get("output").value, "");
+  await advance(1);
+  assert.equal(requests.length, 2);
+  assert.equal(JSON.parse(requests[1].options.body)[0][1], "auto");
+  complete[1](Response.json([["<pre>Hello</pre>"], ["de"]]));
+  await settle();
+  assert.equal(get("source").textContent, "German (detected)");
+  assert.equal(get("source").value, "auto");
+  assert.equal(get("translation-spinner").hidden, true);
+  edit("Bonjour");
+  await advance(500);
+  complete[2](Response.json([["<pre>Hello</pre>"], ["fr"]]));
+  await settle();
+  assert.equal(get("source").textContent, "French (detected)");
+  assert.equal(get("translation-spinner").hidden, true);
+});
+
+test("the header switches providers without sending a queued draft", async () => {
+  const { get, requests, advance, settings } = await openPopup();
+  get("input").value = "Hola";
+  get("input").listeners.input();
+  get("choose-deeplFree").listeners.click();
+  await waitFor(() => !get("choose-deeplFree").disabled && settings.translationProvider === "deeplFree");
+  await advance(1000);
+  assert.equal(requests.length, 0);
+  assert.equal(get("input").value, "Hola");
+  assert.equal(get("choose-deeplFree")["aria-pressed"], "true");
+  assert.match(get("provider-help-text").textContent, /directly to DeepL/);
+  await get("translate").listeners.click();
+  assert.deepEqual(requests.map(({ url }) => url), [deeplFreeUrl]);
+});
+
+test("only the information icon opens the provider disclosure on hover", async () => {
+  const { get } = await openPopup();
+  const info = get("provider-info");
+  const help = get("provider-help");
+  const badge = get("active-provider");
+  badge.listeners.pointerenter?.({ pointerType: "mouse" });
+  assert.equal(help.open, false);
+  info.listeners.pointerenter({ pointerType: "mouse" });
+  assert.equal(help.open, true);
+  assert.equal(info["aria-expanded"], "true");
+  info.listeners.pointerleave({ relatedTarget: help });
+  assert.equal(help.open, true);
+  help.listeners.pointerleave({ relatedTarget: badge });
+  assert.equal(help.open, false);
+  assert.equal(info["aria-expanded"], "false");
+
+  info.listeners.click();
+  assert.equal(help.open, true);
+  info.listeners.click();
+  assert.equal(help.open, false);
+  assert.equal(get("provider-setting"), undefined);
+  assert.equal(get("google-settings"), undefined);
+  assert.equal(get("deepl-free-settings"), undefined);
+});
+
+test("keyboard focus on the information icon replaces an open picker", async () => {
+  const { get } = await openPopup();
+  const picker = get("provider-picker");
+  const info = get("provider-info");
+  picker.showPopover();
+  info.listeners.pointerenter({ pointerType: "mouse" });
+  assert.equal(picker.open, true);
+  assert.equal(get("provider-help").open, false);
+
+  info.focusVisible = true;
+  info.listeners.focus();
+  assert.equal(picker.open, false);
+  assert.equal(get("provider-help").open, true);
+  assert.equal(info["aria-expanded"], "true");
+});
+
+test("automatic DeepL API translation waits for the previous local request to finish", async () => {
+  const complete = [];
+  const { get, requests, advance } = await openPopup({
+    translationProvider: "deepl", serviceToken: "local-test-token",
+  }, { deeplApi: () => new Promise((resolve) => complete.push(resolve)) });
+  const edit = (text) => {
+    get("input").value = text;
+    get("input").listeners.input();
+  };
+  edit("Hola");
+  await advance(550);
+  assert.equal(get("translation-spinner").hidden, true);
+  edit("Adiós");
+  await advance(500);
+  assert.equal(complete.length, 1);
+  assert.match(get("status").textContent, /Translating/);
+  await advance(150);
+  assert.equal(get("translation-spinner").hidden, false);
+  complete[0](Response.json({ text: "Hello", detected: "es" }));
+  await waitFor(() => complete.length === 2);
+  assert.equal(JSON.parse(requests.at(-1).options.body).text, "Adiós");
+  assert.equal(get("output").value, "");
+  complete[1](Response.json({ text: "Goodbye", detected: "es" }));
+  await waitFor(() => get("output").value === "Goodbye");
+  assert.equal(get("translation-spinner").hidden, true);
+});
+
+test("a failed manual retranslation clears the previous result and attribution", async () => {
+  let fail = false;
+  const { get } = await openPopup({}, {
+    google: () => fail ? new Response("", { status: 503 }) : Response.json([["<pre>Hello</pre>"], ["es"]]),
+  });
+  get("input").value = "Hola";
+  get("input").listeners.input();
+  await get("translate").listeners.click();
+  assert.equal(get("source").textContent, "Spanish (detected)");
+  assert.equal(get("google-attribution").hidden, false);
+
+  fail = true;
+  await get("translate").listeners.click();
+  assert.match(get("status").textContent, /unavailable/);
+  assert.equal(get("output").value, "");
+  assert.equal(get("copy").disabled, true);
+  assert.equal(get("google-attribution").hidden, true);
+  assert.equal(get("source").textContent, "Detect automatically");
+});
+
 test("DeepL Experimental translates without an API key and keeps its own preferences", async () => {
   const { get, requests, settings } = await openPopup({
     translationProvider: "deeplFree",
     googleTranslationLanguages: { source: "en", target: "es" },
     deeplFreeTranslationLanguages: { source: "en-us", target: "fr" },
   });
-  assert.equal(get("provider").value, "deeplFree");
-  assert.equal(get("active-provider").textContent, "DeepL · Experimental");
+  assert.equal(get("choose-deeplFree")["aria-pressed"], "true");
+  assert.equal(get("active-provider-name").textContent, "DeepL · Experimental");
   assert.equal(get("active-provider").dataset.provider, "deeplFree");
   assert.equal(get("target").value, "fr");
-  assert.equal(get("google-settings").hidden, true);
-  assert.equal(get("deepl-free-settings").hidden, false);
   assert.equal(get("deepl-settings").hidden, true);
   assert.equal(requests.length, 0);
 
@@ -195,8 +396,7 @@ test("DeepL Experimental translates without an API key and keeps its own prefere
     text: ["Hello"], target_lang: "fr", usage_type: "translate", source_lang: "en-US",
   });
 
-  get("target").value = "de";
-  get("target").listeners.change();
+  languageRows(get, "target").find((row) => row.children[0].dataset.code === "de").children[0].listeners.click();
   await settle();
   assert.equal(settings.deeplFreeTranslationLanguages.target, "de");
   assert.equal(settings.googleTranslationLanguages.target, "es");
@@ -227,12 +427,11 @@ test("switching providers preserves credentials, language preferences, and does 
 
   await selectProvider(get, "deepl");
   assert.equal(settings.translationProvider, "deepl");
-  assert.equal(get("active-provider").textContent, "DeepL API");
+  assert.equal(get("active-provider-name").textContent, "DeepL API");
   assert.equal(get("active-provider").dataset.provider, "deepl");
   assert.equal(get("source").value, "es");
   assert.equal(get("target").value, "en");
   assert.equal(get("deepl-settings").hidden, false);
-  assert.equal(get("google-settings").hidden, true);
   assert.equal(requests.at(-1).url, "http://127.0.0.1:8787/status");
   assert.equal(header(requests.at(-1).options, "authorization"), "Bearer local-test-token");
   await get("translate").listeners.click();
@@ -243,11 +442,10 @@ test("switching providers preserves credentials, language preferences, and does 
 
   const before = requests.length;
   await selectProvider(get, "google");
-  assert.equal(get("active-provider").textContent, "Google Translate");
+  assert.equal(get("active-provider-name").textContent, "Google Translate");
   assert.equal(get("active-provider").dataset.provider, "google");
   assert.equal(get("target").value, "es");
   assert.equal(requests.length, before);
-  assert.equal(get("google-settings").hidden, false);
   assert.equal(settings.serviceToken, "local-test-token");
 });
 
@@ -280,22 +478,21 @@ test("direct provider failures are shown and never fall back to another provider
   assert.deepEqual(deepl.requests.map(({ url }) => url), [deeplFreeUrl]);
 });
 
-test("the provider selection stays visible while saving and rolls back on error", async () => {
+test("the previously selected provider remains active on a failed save from the header", async () => {
   let rejectSave;
   const pendingSave = new Promise((resolve, reject) => { rejectSave = reject; });
   const { get } = await openPopup({}, {}, () => pendingSave);
-  const select = get("provider");
-  select.value = "deeplFree";
-  select.listeners.change();
+  const choice = get("choose-deeplFree");
+  choice.listeners.click();
   await settle();
 
-  assert.equal(select.disabled, true);
-  assert.equal(select.value, "deeplFree");
+  assert.equal(choice.disabled, true);
+  assert.equal(get("choose-google")["aria-pressed"], "true");
   rejectSave(new Error("Storage write failed"));
-  await waitFor(() => !select.disabled);
+  await waitFor(() => !choice.disabled);
 
-  assert.equal(select.value, "google");
-  assert.equal(get("active-provider").textContent, "Google Translate");
+  assert.equal(get("choose-google")["aria-pressed"], "true");
+  assert.equal(get("active-provider-name").textContent, "Google Translate");
   assert.match(get("settings-status").textContent, /Could not save/);
 });
 
@@ -335,13 +532,12 @@ test("the bilingual counter blocks oversized requests and clearing restores the 
 
 test("the setup notice opens DeepL settings and returns focus to its trigger", async () => {
   const { get, requests, focused } = await openPopup({ translationProvider: "deepl" });
-  assert.equal(get("provider").value, "deepl");
+  assert.equal(get("choose-deepl")["aria-pressed"], "true");
   assert.equal(get("setup-settings").hidden, false);
   assert.match(get("local-status").textContent, /Start the local service/);
   assert.match(get("account-status").textContent, /Connect the local service first/);
   assert.equal(get("credentials").disabled, true);
   assert.equal(get("deepl-settings").hidden, false);
-  assert.equal(get("deepl-free-settings").hidden, true);
   assert.equal(requests.length, 0);
 
   get("setup-settings").listeners.click();
@@ -383,9 +579,9 @@ test("a saved DeepL API connection failure does not leave Google languages in th
   }, {
     status: async () => { throw new TypeError("offline"); },
   });
-  assert.equal(get("provider").value, "deepl");
-  assert.deepEqual(get("source").options.map((option) => option.value), ["auto"]);
-  assert.equal(get("target").options.length, 0);
+  assert.equal(get("choose-deepl")["aria-pressed"], "true");
+  assert.deepEqual(languageRows(get, "source").map((row) => row.children[0].dataset.code), ["auto"]);
+  assert.equal(languageRows(get, "target").length, 0);
   assert.equal(get("source").disabled, true);
   assert.equal(get("target").disabled, true);
   assert.equal(get("swap").disabled, true);
@@ -417,7 +613,7 @@ test("DeepL API connect, key validation, removal, translation, and disconnect ke
     translationProvider: "deepl",
     translationLanguages: { source: "es", target: "en" },
   }, { status: statusHandler, key: keyHandler });
-  assert.equal(get("provider").value, "deepl");
+  assert.equal(get("choose-deepl")["aria-pressed"], "true");
   assert.equal(get("setup-settings").hidden, false);
 
   get("token").value = token;
@@ -498,6 +694,8 @@ test("the popup follows the launcher language and ignores other extensions", asy
   assert.equal(ui.get("language").disabled, true);
   assert.equal(ui.get("launcher-language").hidden, false);
   assert.match(ui.get("status").textContent, /Introduce texto/);
+  assert.equal(ui.get("open-settings")["aria-label"], "Ajustes");
+  assert.equal(ui.get("open-settings").title, "Ajustes");
 
   assert.equal(ui.receiveLauncherMessage({ type: "jk:language-changed" }, "unrelated"), undefined);
   assert.match(ui.get("status").textContent, /Introduce texto/);
@@ -508,4 +706,6 @@ test("the popup follows the launcher language and ignores other extensions", asy
   );
   await waitFor(() => /Enter text to get started/.test(ui.get("status").textContent));
   assert.equal(ui.get("language").value, "en");
+  assert.equal(ui.get("open-settings")["aria-label"], "Settings");
+  assert.equal(ui.get("open-settings").title, "Settings");
 });

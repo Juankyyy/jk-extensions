@@ -12,6 +12,10 @@ const popup = readFileSync(join(folder, "popup.js"), "utf8").replace(/^import[^\
 const googleKeyUrl = "https://translate.googleapis.com/_/translate_http/_/js/k=translate_http.tr.en_US.YusFYy3P_ro.O/am=AAg/d=1/exm=el_conf/ed=1/rs=AN8SPfq1Hb8iJRleQqQc8zhdzXmF9E56eQ/m=el_main";
 const googleTranslateUrl = "https://translate-pa.googleapis.com/v1/translateHtml";
 const deeplFreeUrl = "https://oneshot-free.www.deepl.com/v1/translate";
+const deeplApiFree = "https://api-free.deepl.com";
+const deeplApiPro = "https://api.deepl.com";
+const deeplLanguagesPath = "/v3/languages?resource=translate_text";
+const savedDeepL = { endpoint: "free", key: "deepl-test-key" };
 const settle = () => new Promise(setImmediate);
 const key = "K".repeat(39);
 
@@ -26,6 +30,22 @@ async function waitFor(predicate) {
     if (predicate()) return;
   }
   throw new Error("Timed out waiting for popup state");
+}
+
+function storageEvents() {
+  const listeners = [];
+  let lock = Promise.resolve();
+  return {
+    addListener(listener) { listeners.push(listener); },
+    dispatch(changes) {
+      for (const listener of listeners) listener(changes, "local");
+    },
+    requestLock(name, callback) {
+      const request = lock.then(callback);
+      lock = request.catch(() => {});
+      return request;
+    },
+  };
 }
 
 async function openPopup(settings = {}, overrides = {}, beforeSave = async () => {}) {
@@ -73,6 +93,7 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
   const timers = new Map();
   const requests = [];
   const permissionRequests = [];
+  const events = overrides.storageEvents ?? storageEvents();
   let externalListener;
   const local = {
     async get(defaults) {
@@ -81,9 +102,17 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
     },
     async set(values) {
       await beforeSave(values);
+      const changes = Object.fromEntries(Object.entries(values).map(([name, newValue]) => [
+        name, { oldValue: settings[name], newValue },
+      ]));
       Object.assign(settings, values);
+      events.dispatch(changes);
     },
-    async remove(name) { delete settings[name]; },
+    async remove(name) {
+      const oldValue = settings[name];
+      delete settings[name];
+      if (oldValue !== undefined) events.dispatch({ [name]: { oldValue } });
+    },
   };
   const fetchMock = async (url, options = {}) => {
     requests.push({ url, options });
@@ -98,20 +127,20 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
         ? overrides.deeplFree(url, options)
         : Response.json({ translations: [{ text: "Hola", detected_source_language: "en" }] });
     }
-    if (url.endsWith("/status")) {
-      return overrides.status
-        ? overrides.status(url, options)
-        : Response.json({ endpoint: "free", languages: { source: ["en", "es"], target: ["en", "es"] } });
+    if (url.endsWith(deeplLanguagesPath)) {
+      return overrides.languages
+        ? overrides.languages(url, options)
+        : Response.json(["en", "es"].map((lang) => ({ lang, usable_as_source: true, usable_as_target: true })));
     }
-    if (url.endsWith("/key")) {
-      return overrides.key
-        ? overrides.key(url, options)
-        : Response.json({ endpoint: "free", languages: { source: ["en", "es"], target: ["en", "es"] } });
+    if (url.endsWith("/v2/usage")) {
+      return overrides.usage
+        ? overrides.usage(url, options)
+        : Response.json({ character_count: 0, character_limit: 500000 });
     }
-    if (url.endsWith("/translate")) {
+    if (url === `${deeplApiFree}/v2/translate` || url === `${deeplApiPro}/v2/translate`) {
       return overrides.deeplApi
         ? overrides.deeplApi(url, options)
-        : Response.json({ text: "Hola", detected: "en" });
+        : Response.json({ translations: [{ text: "Hola", detected_source_language: "EN" }] });
     }
     throw new Error(`Unexpected URL: ${url}`);
   };
@@ -124,16 +153,16 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
       addEventListener() {},
     },
     window: { addEventListener() {} },
+    navigator: { locks: { request: events.requestLock } },
     chrome: {
-      storage: { local },
+      storage: { local, onChanged: { addListener: events.addListener } },
       permissions: {
+        async contains({ origins }) {
+          return overrides.permissionsContains ? overrides.permissionsContains(origins) : true;
+        },
         async request({ origins }) {
           permissionRequests.push({ type: "request", origins });
           return overrides.permissionsRequest ? overrides.permissionsRequest(origins) : true;
-        },
-        async remove({ origins }) {
-          permissionRequests.push({ type: "remove", origins });
-          return overrides.permissionsRemove ? overrides.permissionsRemove(origins) : true;
         },
       },
       runtime: {
@@ -328,10 +357,10 @@ test("keyboard focus on the information icon replaces an open picker", async () 
   assert.equal(info["aria-expanded"], "true");
 });
 
-test("automatic DeepL API translation waits for the previous local request to finish", async () => {
+test("automatic DeepL API translation waits for the previous request to finish", async () => {
   const complete = [];
   const { get, requests, advance } = await openPopup({
-    translationProvider: "deepl", serviceToken: "local-test-token",
+    translationProvider: "deepl", deeplApiSettings: savedDeepL,
   }, { deeplApi: () => new Promise((resolve) => complete.push(resolve)) });
   const edit = (text) => {
     get("input").value = text;
@@ -346,11 +375,11 @@ test("automatic DeepL API translation waits for the previous local request to fi
   assert.match(get("status").textContent, /Translating/);
   await advance(150);
   assert.equal(get("translation-spinner").hidden, false);
-  complete[0](Response.json({ text: "Hello", detected: "es" }));
+  complete[0](Response.json({ translations: [{ text: "Hello", detected_source_language: "ES" }] }));
   await waitFor(() => complete.length === 2);
-  assert.equal(JSON.parse(requests.at(-1).options.body).text, "Adiós");
+  assert.deepEqual(JSON.parse(requests.at(-1).options.body), { text: ["Adiós"], target_lang: "EN" });
   assert.equal(get("output").value, "");
-  complete[1](Response.json({ text: "Goodbye", detected: "es" }));
+  complete[1](Response.json({ translations: [{ text: "Goodbye", detected_source_language: "ES" }] }));
   await waitFor(() => get("output").value === "Goodbye");
   assert.equal(get("translation-spinner").hidden, true);
 });
@@ -407,7 +436,7 @@ test("DeepL Experimental translates without an API key and keeps its own prefere
 
 test("switching providers preserves credentials, language preferences, and does not cross-send text", async () => {
   const { get, requests, settings } = await openPopup({
-    serviceToken: "local-test-token",
+    deeplApiSettings: savedDeepL,
     googleTranslationLanguages: { source: "en", target: "es" },
     deeplFreeTranslationLanguages: { source: "en-us", target: "fr" },
     translationLanguages: { source: "es", target: "en" },
@@ -435,13 +464,14 @@ test("switching providers preserves credentials, language preferences, and does 
   assert.equal(get("source").value, "es");
   assert.equal(get("target").value, "en");
   assert.equal(get("deepl-settings").hidden, false);
-  assert.equal(requests.at(-1).url, "http://127.0.0.1:8787/status");
-  assert.equal(header(requests.at(-1).options, "authorization"), "Bearer local-test-token");
+  assert.equal(requests.at(-1).url, `${deeplApiFree}${deeplLanguagesPath}`);
+  assert.equal(header(requests.at(-1).options, "authorization"), `DeepL-Auth-Key ${savedDeepL.key}`);
   await get("translate").listeners.click();
-  assert.equal(requests.at(-1).url, "http://127.0.0.1:8787/translate");
-  assert.equal(header(requests.at(-1).options, "authorization"), "Bearer local-test-token");
+  assert.equal(requests.at(-1).url, `${deeplApiFree}/v2/translate`);
+  assert.equal(header(requests.at(-1).options, "authorization"), `DeepL-Auth-Key ${savedDeepL.key}`);
+  assert.deepEqual(JSON.parse(requests.at(-1).options.body), { text: ["Hello"], source_lang: "ES", target_lang: "EN" });
   assert.equal(get("google-attribution").hidden, true);
-  assert.equal(settings.serviceToken, "local-test-token");
+  assert.deepEqual(settings.deeplApiSettings, savedDeepL);
 
   const before = requests.length;
   await selectProvider(get, "google");
@@ -449,7 +479,7 @@ test("switching providers preserves credentials, language preferences, and does 
   assert.equal(get("active-provider").dataset.provider, "google");
   assert.equal(get("target").value, "es");
   assert.equal(requests.length, before);
-  assert.equal(settings.serviceToken, "local-test-token");
+  assert.deepEqual(settings.deeplApiSettings, savedDeepL);
 });
 
 test("direct provider failures are shown and never fall back to another provider", async () => {
@@ -534,12 +564,15 @@ test("the bilingual counter blocks oversized requests and clearing restores the 
 });
 
 test("the setup notice opens DeepL settings and returns focus to its trigger", async () => {
-  const { get, requests, focused } = await openPopup({ translationProvider: "deepl" });
+  const { get, requests, focused, settings } = await openPopup({
+    translationProvider: "deepl", serviceToken: "old-pairing-token",
+  });
   assert.equal(get("choose-deepl")["aria-pressed"], "true");
   assert.equal(get("setup-settings").hidden, false);
-  assert.match(get("local-status").textContent, /Start the local service/);
-  assert.match(get("account-status").textContent, /Connect the local service first/);
-  assert.equal(get("credentials").disabled, true);
+  assert.equal(get("pair-form"), undefined);
+  assert.equal("serviceToken" in settings, false);
+  assert.match(get("account-status").textContent, /Choose Free or Pro/);
+  assert.equal(get("credentials").disabled, false);
   assert.equal(get("deepl-settings").hidden, false);
   assert.equal(requests.length, 0);
 
@@ -589,10 +622,10 @@ test("a failed startup preferences read is visible without opening settings", as
 test("a saved DeepL API connection failure does not leave Google languages in the selects", async () => {
   const { get, requests } = await openPopup({
     translationProvider: "deepl",
-    serviceToken: "local-test-token",
+    deeplApiSettings: savedDeepL,
     translationLanguages: { source: "es", target: "en" },
   }, {
-    status: async () => { throw new TypeError("offline"); },
+    languages: async () => { throw new TypeError("offline"); },
   });
   assert.equal(get("choose-deepl")["aria-pressed"], "true");
   assert.deepEqual(languageRows(get, "source").map((row) => row.children[0].dataset.code), ["auto"]);
@@ -600,54 +633,38 @@ test("a saved DeepL API connection failure does not leave Google languages in th
   assert.equal(get("source").disabled, true);
   assert.equal(get("target").disabled, true);
   assert.equal(get("swap").disabled, true);
-  assert.match(get("connection-status").textContent, /Could not reach the local service/);
+  assert.match(get("connection-status").textContent, /Could not reach the translation service/);
   assert.equal(get("setup-settings").hidden, false);
-  assert.deepEqual(requests.map(({ url }) => url), ["http://127.0.0.1:8787/status"]);
+  assert.deepEqual(requests.map(({ url }) => url), [`${deeplApiFree}${deeplLanguagesPath}`]);
 });
 
-test("DeepL API can be configured while another provider is active and keeps credentials private", async () => {
-  const token = "a".repeat(64);
-  let endpoint = "";
-  const languages = { source: ["en", "es"], target: ["en", "es"] };
-  const statusHandler = async () => Response.json({ ...(endpoint ? { endpoint } : {}), languages });
-  const keyHandler = async (url, options) => {
-    assert.equal(header(options, "authorization"), `Bearer ${token}`);
-    if (options.method === "PUT") {
-      const body = JSON.parse(options.body);
-      assert.deepEqual(body, { endpoint: "pro", key: "deepl-secret" });
-      endpoint = body.endpoint;
-      return Response.json({ endpoint, languages });
-    }
-    if (options.method === "DELETE") {
-      endpoint = "";
-      return Response.json({ languages });
-    }
-    throw new Error(`Unexpected key method: ${options.method}`);
-  };
+test("DeepL API can be configured while another provider is active", async () => {
   const { get, requests, settings, permissionRequests } = await openPopup({
     translationProvider: "deeplFree",
     translationLanguages: { source: "es", target: "en" },
-  }, { status: statusHandler, key: keyHandler });
+  });
   get("open-settings").listeners.click();
   assert.equal(get("deepl-settings").hidden, false);
-  assert.equal(get("credentials").disabled, true);
+  assert.equal(get("credentials").disabled, false);
   assert.equal(get("choose-deeplFree")["aria-pressed"], "true");
   assert.equal(get("setup-settings").hidden, true);
-
-  get("token").value = token;
-  get("pair-form").listeners.submit({ preventDefault() {} });
-  await waitFor(() => settings.serviceToken === token && /Local service connected/.test(get("local-status").textContent));
-  assert.equal(permissionRequests.length, 1);
-  assert.equal(permissionRequests[0].type, "request");
-  assert.deepEqual(Array.from(permissionRequests[0].origins), ["http://127.0.0.1/*"]);
-  assert.equal(header(requests.at(-1).options, "authorization"), `Bearer ${token}`);
   assert.match(get("account-status").textContent, /Choose Free or Pro/);
-  assert.equal(get("credentials").disabled, false);
 
   get("endpoint").value = "pro";
   get("key").value = "deepl-secret";
   get("key-form").listeners.submit({ preventDefault() {} });
   await waitFor(() => /DeepL API key configured/.test(get("account-status").textContent));
+  assert.equal(permissionRequests.length, 1);
+  assert.deepEqual(Array.from(permissionRequests[0].origins), [`${deeplApiPro}/*`]);
+  assert.deepEqual(requests.map(({ url }) => url), [`${deeplApiPro}/v2/usage`, `${deeplApiPro}${deeplLanguagesPath}`]);
+  for (const { options } of requests) {
+    assert.equal(header(options, "authorization"), "DeepL-Auth-Key deepl-secret");
+    assert.equal(options.redirect, "error");
+    assert.equal(options.body, undefined);
+  }
+  assert.equal(settings.deeplApiSettings.endpoint, "pro");
+  assert.equal(settings.deeplApiSettings.key, "deepl-secret");
+  assert.equal(settings.deeplApiSettings.usage.limit, 500000);
   assert.equal(get("key").value, "");
   assert.equal(get("credentials").disabled, false);
   assert.equal(get("setup-settings").hidden, true);
@@ -660,28 +677,23 @@ test("DeepL API can be configured while another provider is active and keeps cre
   get("input").listeners.input();
   await get("translate").listeners.click();
   assert.equal(get("output").value, "Hola");
-  assert.equal(requests.at(-1).url, "http://127.0.0.1:8787/translate");
-  assert.equal(header(requests.at(-1).options, "authorization"), `Bearer ${token}`);
+  assert.equal(requests.at(-1).url, `${deeplApiPro}/v2/translate`);
+  assert.equal(header(requests.at(-1).options, "authorization"), "DeepL-Auth-Key deepl-secret");
 
+  get("open-settings").listeners.click();
   get("remove-key").listeners.click();
   await waitFor(() => /Choose Free or Pro/.test(get("account-status").textContent));
   assert.equal(get("setup-settings").hidden, false);
-
-  get("disconnect").listeners.click();
-  await waitFor(() => /Start the local service/.test(get("local-status").textContent));
-  assert.equal("serviceToken" in settings, false);
-  assert.match(get("account-status").textContent, /Connect the local service first/);
-  assert.equal(permissionRequests.at(-1).type, "remove");
-  assert.deepEqual(Array.from(permissionRequests.at(-1).origins), ["http://127.0.0.1/*"]);
-  assert.equal(requests.filter(({ url }) => url.endsWith("/key")).length, 2);
+  assert.equal("deeplApiSettings" in settings, false);
+  assert.equal(requests.length, 3);
 });
 
 test("a saved DeepL connection is checked on opening settings with Google active", async () => {
-  const { get, requests } = await openPopup({ serviceToken: "a".repeat(64) });
+  const { get, requests } = await openPopup({ deeplApiSettings: savedDeepL });
   assert.equal(requests.length, 0);
   get("open-settings").listeners.click();
   await waitFor(() => !get("credentials").disabled);
-  assert.deepEqual(requests.map(({ url }) => url), ["http://127.0.0.1:8787/status"]);
+  assert.deepEqual(requests.map(({ url }) => url), [`${deeplApiFree}${deeplLanguagesPath}`]);
   assert.match(get("account-status").textContent, /DeepL API key configured/);
   assert.equal(get("choose-google")["aria-pressed"], "true");
   assert.equal(get("connection-status").textContent, "");
@@ -689,11 +701,12 @@ test("a saved DeepL connection is checked on opening settings with Google active
 
 test("a pending DeepL key change does not block Google translation or show its error in the translator", async () => {
   let finishKeyChange;
-  const { get, advance } = await openPopup({ serviceToken: "a".repeat(64) }, {
-    key: () => new Promise((resolve) => { finishKeyChange = resolve; }),
+  const { get, advance, settings } = await openPopup({ deeplApiSettings: savedDeepL }, {
+    usage: () => new Promise((resolve) => { finishKeyChange = resolve; }),
   });
   get("open-settings").listeners.click();
   await waitFor(() => !get("credentials").disabled);
+  get("endpoint").value = "pro";
   get("key").value = "deepl-secret";
   get("key-form").listeners.submit({ preventDefault() {} });
   await waitFor(() => Boolean(finishKeyChange));
@@ -705,34 +718,36 @@ test("a pending DeepL key change does not block Google translation or show its e
 
   finishKeyChange(Response.json({ error: "credentials" }, { status: 403 }));
   await waitFor(() => get("account-status").dataset.tone === "error");
+  assert.deepEqual(settings.deeplApiSettings, savedDeepL);
   assert.equal(get("status").dataset.tone, "success");
   assert.equal(get("output").value, "Hola");
 });
 
-test("DeepL API connection is not stored when localhost access is denied", async () => {
+test("a DeepL API key is not sent or stored when endpoint access is denied", async () => {
   const { get, requests, settings, permissionRequests } = await openPopup({
     translationProvider: "deepl",
   }, {
     permissionsRequest: async () => false,
   });
-  get("token").value = "b".repeat(64);
-  get("pair-form").listeners.submit({ preventDefault() {} });
-  await waitFor(() => get("local-status").dataset.tone === "error");
-  assert.match(get("local-status").textContent, /Allow access to the local service/);
-  assert.equal("serviceToken" in settings, false);
+  get("endpoint").value = "free";
+  get("key").value = "deepl-secret";
+  get("key-form").listeners.submit({ preventDefault() {} });
+  await waitFor(() => get("account-status").dataset.tone === "error");
+  assert.match(get("account-status").textContent, /Allow access to the selected DeepL API endpoint/);
+  assert.equal("deeplApiSettings" in settings, false);
   assert.equal(requests.length, 0);
   assert.equal(permissionRequests.length, 1);
   assert.equal(permissionRequests[0].type, "request");
-  assert.deepEqual(Array.from(permissionRequests[0].origins), ["http://127.0.0.1/*"]);
+  assert.deepEqual(Array.from(permissionRequests[0].origins), [`${deeplApiFree}/*`]);
 });
 
 test("DeepL API translation errors are shown in the popup", async () => {
   const { get } = await openPopup({
     translationProvider: "deepl",
-    serviceToken: "local-test-token",
+    deeplApiSettings: savedDeepL,
     translationLanguages: { source: "en", target: "es" },
   }, {
-    deeplApi: async () => Response.json({ error: "quota" }, { status: 429 }),
+    deeplApi: async () => new Response(null, { status: 456 }),
   });
   get("input").value = "Hello";
   get("input").listeners.input();
@@ -740,6 +755,108 @@ test("DeepL API translation errors are shown in the popup", async () => {
   assert.match(get("status").textContent, /DeepL API quota has been reached/);
   assert.equal(get("status").dataset.tone, "error");
   assert.equal(get("output").value, "");
+});
+
+test("the DeepL usage meter and settings share the official reading, including after a failed refresh", async () => {
+  let finishUsage;
+  const { get, requests, settings } = await openPopup({
+    language: "es", translationProvider: "deepl", deeplApiSettings: savedDeepL,
+  }, {
+    usage: () => new Promise((resolve) => { finishUsage = resolve; }),
+  });
+  const usageCalls = () => requests.filter(({ url }) => url === `${deeplApiFree}/v2/usage`);
+  assert.equal(get("usage-meter").hidden, false);
+  assert.equal(usageCalls().length, 0);
+
+  get("usage-details").showPopover();
+  await waitFor(() => Boolean(finishUsage));
+  assert.match(get("usage-details-status").textContent, /Consultando uso/);
+  get("open-settings").listeners.click();
+  assert.equal(get("usage-details").open, false);
+  assert.equal(get("usage-meter").hidden, true);
+  assert.equal(get("usage-settings").hidden, false);
+  assert.equal(usageCalls().length, 1);
+  assert.equal(header(usageCalls()[0].options, "authorization"), `DeepL-Auth-Key ${savedDeepL.key}`);
+  finishUsage(Response.json({ character_count: 452180, character_limit: 500000 }));
+  await waitFor(() => !get("usage-settings-refresh").disabled);
+  assert.equal(get("usage-settings-count").textContent, "452.180 / 500.000 caracteres usados");
+  assert.equal(get("usage-settings-remaining").textContent, "47.820 caracteres disponibles");
+  assert.equal(get("usage-meter").dataset.level, "warning");
+  assert.equal(settings.deeplApiSettings.usage.used, 452180);
+
+  get("close-settings").listeners.click();
+  get("usage-details").showPopover();
+  assert.equal(usageCalls().length, 1);
+  assert.equal(get("usage-details-count").textContent, get("usage-settings-count").textContent);
+  assert.match(get("usage-meter")["aria-label"], /90\s*%/);
+  const lastChecked = get("usage-details-updated").textContent;
+  finishUsage = undefined;
+  get("usage-details-refresh").listeners.click();
+  await waitFor(() => Boolean(finishUsage));
+  finishUsage(new Response(null, { status: 503 }));
+  await waitFor(() => /última lectura/.test(get("usage-details-status").textContent));
+  assert.equal(get("usage-details-updated").textContent, lastChecked);
+  assert.equal(get("usage-details-progress").value, 452180 / 500000);
+
+  await selectProvider(get, "deeplFree");
+  get("open-settings").listeners.click();
+  assert.equal(get("usage-meter").hidden, true);
+  assert.equal(get("usage-settings").hidden, true);
+  assert.equal(usageCalls().length, 2);
+});
+
+test("a saved Pro reading without a cost limit shows usage without a quota bar", async () => {
+  const { get, requests } = await openPopup({
+    translationProvider: "deepl",
+    deeplApiSettings: {
+      endpoint: "pro", key: savedDeepL.key,
+      usage: { used: 724680, limit: 1000000000000, checkedAt: Date.now() },
+    },
+  });
+  get("usage-details").showPopover();
+  assert.equal(get("usage-details-count").textContent, "724,680 characters used · No spending limit set");
+  assert.equal(get("usage-details-progress").hidden, true);
+  assert.equal(get("usage-details-remaining").hidden, true);
+  assert.deepEqual(requests.map(({ url }) => url), [`${deeplApiPro}${deeplLanguagesPath}`]);
+});
+
+test("removing a DeepL key updates other windows and prevents an older validation from restoring it", async () => {
+  const settings = {
+    translationProvider: "deepl",
+    deeplApiSettings: { ...savedDeepL, usage: { used: 20, limit: 500000, checkedAt: Date.now() } },
+  };
+  const events = storageEvents();
+  let completeValidation;
+  let completeTranslation;
+  const first = await openPopup(settings, { storageEvents: events });
+  const second = await openPopup(settings, {
+    storageEvents: events,
+    usage: () => new Promise((resolve) => { completeValidation = resolve; }),
+    deeplApi: () => new Promise((resolve) => { completeTranslation = resolve; }),
+  });
+
+  second.get("input").value = "Hello";
+  second.get("input").listeners.input();
+  const translating = second.get("translate").listeners.click();
+  await waitFor(() => Boolean(completeTranslation));
+  const request = second.requests.at(-1);
+  second.get("open-settings").listeners.click();
+  second.get("key").value = "replacement-key";
+  second.get("key-form").listeners.submit({ preventDefault() {} });
+  await waitFor(() => Boolean(completeValidation));
+
+  first.get("open-settings").listeners.click();
+  first.get("remove-key").listeners.click();
+  await waitFor(() => second.get("remove-key").disabled && request.options.signal.aborted);
+  assert.match(second.get("connection-status").textContent, /Configure a DeepL API key/);
+
+  completeTranslation(Response.json({ translations: [{ text: "Hola", detected_source_language: "EN" }] }));
+  await translating;
+  assert.equal(second.get("output").value, "");
+  completeValidation(Response.json({ character_count: 0, character_limit: 500000 }));
+  await waitFor(() => /changed in another window/.test(second.get("account-status").textContent));
+  assert.equal("deeplApiSettings" in settings, false);
+  assert.equal(second.get("translate").disabled, true);
 });
 
 test("the popup follows the launcher language and ignores other extensions", async () => {

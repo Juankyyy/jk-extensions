@@ -39,12 +39,34 @@
         </div>
       </div>
     </div>
-    <button id="open-settings" class="secondary settings-button" type="button" aria-controls="settings" aria-label="Settings" title="Settings">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
-        <path d="M10 3h4l.6 2.6 1.3.7 2.5-.8 2 3.5-1.9 1.8v2.4l1.9 1.8-2 3.5-2.5-.8-1.3.7L14 21h-4l-.6-2.6-1.3-.7-2.5.8-2-3.5 1.9-1.8v-2.4L3.6 9l2-3.5 2.5.8 1.3-.7L10 3Z"/>
-        <circle cx="12" cy="12" r="3"/>
-      </svg>
-    </button>
+    <div class="topbar-actions">
+      <button id="usage-meter" class="secondary settings-button usage-meter" type="button" popovertarget="usage-details" aria-label="DeepL usage" title="DeepL usage" hidden>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+          <path class="usage-track" d="M5.7 18.3a9 9 0 1 1 12.6 0"/>
+          <path id="usage-arc" pathLength="100" stroke-dasharray="0 100" d="M5.7 18.3a9 9 0 1 1 12.6 0"/>
+        </svg>
+      </button>
+      <button id="open-settings" class="secondary settings-button" type="button" aria-controls="settings" aria-label="Settings" title="Settings">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 3h4l.6 2.6 1.3.7 2.5-.8 2 3.5-1.9 1.8v2.4l1.9 1.8-2 3.5-2.5-.8-1.3.7L14 21h-4l-.6-2.6-1.3-.7-2.5.8-2-3.5 1.9-1.8v-2.4L3.6 9l2-3.5 2.5.8 1.3-.7L10 3Z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+      </button>
+    </div>
+    <section id="usage-details" class="picker settings-card usage-details" popover aria-labelledby="usage-details-title">
+      <div class="usage-header">
+        <h3 id="usage-details-title" data-message="deeplUsage">DeepL usage</h3>
+        <span id="usage-details-plan" class="usage-plan"></span>
+      </div>
+      <p id="usage-details-count" class="usage-count"></p>
+      <progress id="usage-details-progress" class="usage-progress" aria-labelledby="usage-details-title" hidden></progress>
+      <p id="usage-details-remaining" hidden></p>
+      <div class="usage-header">
+        <p id="usage-details-updated" hidden></p>
+        <button id="usage-details-refresh" class="secondary" type="button" data-message="refreshUsage">Refresh usage</button>
+      </div>
+      <p id="usage-details-status" role="status"></p>
+    </section>
   </header>
   <main id="translator">
     <div class="languages">
@@ -107,15 +129,6 @@
       <button id="close-settings" class="secondary" type="button" data-message="backToTranslation">Back to translation</button>
     </div>
     <div id="deepl-settings">
-      <form id="pair-form" class="settings-card" aria-labelledby="local-title">
-        <h3 id="local-title" data-message="localConnection">Local connection</h3>
-        <p id="local-status" class="feedback" role="status"></p>
-        <label class="field"><span data-message="token">Local service pairing token</span><input id="token" type="password" autocomplete="off"></label>
-        <div class="form-actions">
-          <button class="primary" type="submit" data-message="connect" disabled>Connect</button>
-          <button id="disconnect" class="secondary" type="button" data-message="disconnect" disabled>Disconnect</button>
-        </div>
-      </form>
       <form id="key-form" class="settings-card" aria-labelledby="account-title">
         <h3 id="account-title" data-message="deeplAccount">DeepL account</h3>
         <p id="account-status" class="feedback" role="status"></p>
@@ -129,6 +142,17 @@
             <button id="remove-key" class="secondary" type="button" data-message="removeKey" disabled>Remove key</button>
           </div>
         </fieldset>
+        <section id="usage-settings" class="usage-settings" aria-labelledby="usage-settings-title" hidden>
+          <div class="usage-header">
+            <h4 id="usage-settings-title" data-message="periodUsage">Usage this period</h4>
+            <button id="usage-settings-refresh" class="secondary" type="button" data-message="refreshUsage">Refresh usage</button>
+          </div>
+          <p id="usage-settings-count" class="usage-count"></p>
+          <progress id="usage-settings-progress" class="usage-progress" aria-labelledby="usage-settings-title" hidden></progress>
+          <p id="usage-settings-remaining" hidden></p>
+          <p id="usage-settings-updated" hidden></p>
+          <p id="usage-settings-status" role="status"></p>
+        </section>
       </form>
     </div>
     <div class="settings-card">

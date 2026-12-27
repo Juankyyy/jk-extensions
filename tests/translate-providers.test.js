@@ -50,7 +50,7 @@ test("long text is split without losing characters or exceeding the provider lim
   }
 });
 
-test("the extension requests the direct provider hosts and keeps localhost access optional", () => {
+test("only the official DeepL API hosts need optional access", () => {
   const manifest = require("../extensions/translate/manifest.json");
   assert.deepEqual(manifest.permissions, ["storage"]);
   assert.deepEqual(manifest.host_permissions, [
@@ -58,7 +58,7 @@ test("the extension requests the direct provider hosts and keeps localhost acces
     "https://translate.googleapis.com/*",
     "https://oneshot-free.www.deepl.com/*",
   ]);
-  assert.deepEqual(manifest.optional_host_permissions, ["http://127.0.0.1/*"]);
+  assert.deepEqual(manifest.optional_host_permissions, ["https://api-free.deepl.com/*", "https://api.deepl.com/*"]);
 });
 
 test("Google Translate sends direct requests with the fallback key and no authorization", async () => {

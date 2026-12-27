@@ -2,6 +2,12 @@ const googleKeyUrl = "https://translate.googleapis.com/_/translate_http/_/js/k=t
 const googleTranslateUrl = "https://translate-pa.googleapis.com/v1/translateHtml";
 const googleFallbackKey = "AIzaSyATBXajvzQLTDHEQbcpq0Ihe0vWDHmO520";
 const deeplFreeUrl = "https://oneshot-free.www.deepl.com/v1/translate";
+export const deeplApiEndpoints = new Map([
+  ["free", "https://api-free.deepl.com"],
+  ["pro", "https://api.deepl.com"],
+]);
+const deeplLanguageCode = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i;
+export const deeplApiKeyPattern = /^[!-~]{1,256}$/;
 
 const googleCodes = "ab,ace,ach,aa,af,sq,alz,am,ar,hy,as,av,awa,ay,az,ban,bal,bm,bci,ba,eu,btx,bts,bbc,be,bem,bn,bew,bho,bik,bs,br,bg,bua,yue,ca,ceb,ch,ce,ny,zh-CN,zh-TW,chk,cv,co,crh,crh-Latn,hr,cs,da,prs,dv,din,doi,dov,nl,dyu,dz,en,eo,et,ee,fo,fj,tl,fi,fon,fr,fr-CA,fy,fur,ff,gaa,gl,ka,de,el,gn,gu,ht,cnh,ha,haw,he,hil,hi,hmn,hu,hrx,iba,is,ig,ilo,id,iu-Latn,iu,ga,it,jam,ja,jv,kac,kl,kn,kr,pam,kk,kha,km,cgg,kg,rw,ktu,trp,kv,gom,ko,kri,ku,ckb,ky,lo,ltg,la,lv,lij,li,ln,lt,lmo,lg,luo,lb,mk,mad,mai,mak,mg,ms,ms-Arab,ml,mt,mam,gv,mi,mr,mh,mwr,mfe,chm,mni-Mtei,min,lus,mn,my,nhe,ndc-ZW,nr,new,ne,bm-Nkoo,no,nus,oc,or,om,os,pag,pap,ps,fa,pl,pt,pt-PT,pa,pa-Arab,qu,kek,rom,ro,rn,ru,se,sm,sg,sa,sat-Latn,sat,gd,nso,sr,st,crs,shn,sn,scn,szl,sd,si,sk,sl,so,es,su,sus,sw,ss,sv,ty,tg,ber-Latn,ber,ta,tt,te,tet,th,bo,ti,tiv,tpi,to,lua,ts,tn,tcy,tum,tr,tk,tyv,ak,udm,uk,ur,ug,uz,ve,vec,vi,war,cy,wo,xh,sah,yi,yo,yua,zap,zu".split(",");
 const deeplFreeCodes = [
@@ -285,8 +291,75 @@ export function createDirectProviders({
     return translateParts(parts, (chunk, chunkSignal) => translateDeeplChunk(chunk, source, target, chunkSignal), signal);
   }
 
+  const deeplRetryAt = new Map();
+
+  async function requestDeeplApi(account, path, body, signal) {
+    const endpoint = deeplApiEndpoints.get(account?.endpoint);
+    if (!endpoint || !deeplApiKeyPattern.test(account?.key ?? "")) throw issue("credentials");
+    const rateGroup = path === "/v2/usage" ? `${endpoint}/usage` : endpoint;
+    const remaining = Math.ceil(((deeplRetryAt.get(rateGroup) ?? 0) - now()) / 1000);
+    if (remaining > 0) throw issue("rateLimit", remaining);
+    const headers = { Authorization: `DeepL-Auth-Key ${account.key}` };
+    if (body) headers["Content-Type"] = "application/json";
+    const response = await fetchWithTimeout(`${endpoint}${path}`, {
+      method: body ? "POST" : "GET",
+      headers,
+      body: body && JSON.stringify(body),
+    }, signal);
+    if (!response.ok) {
+      if ([401, 403].includes(response.status)) throw issue("credentials");
+      if (response.status === 456) throw issue("quota");
+      if (response.status === 413) throw issue("tooLong");
+      if (response.status === 400) throw issue("unsupported");
+      const delay = retryAfter(response);
+      if ([429, 529].includes(response.status) || (response.status === 503 && delay)) {
+        const seconds = Math.max(30, delay ?? 0);
+        deeplRetryAt.set(rateGroup, now() + seconds * 1000);
+        throw issue("rateLimit", seconds);
+      }
+      throw issue("unavailable");
+    }
+    return readJson(response, signal);
+  }
+
+  async function deeplApiLanguages(account) {
+    const result = await requestDeeplApi(account, "/v3/languages?resource=translate_text");
+    if (!Array.isArray(result)) throw issue("unavailable");
+    const available = result.filter((entry) => typeof entry?.lang === "string" && deeplLanguageCode.test(entry.lang));
+    const source = available.filter((entry) => entry.usable_as_source === true).map((entry) => entry.lang.toLowerCase());
+    const target = available.filter((entry) => entry.usable_as_target === true).map((entry) => entry.lang.toLowerCase());
+    if (!source.length || !target.length) throw issue("unavailable");
+    return { source, target };
+  }
+
+  async function deeplApiUsage(account, signal) {
+    const usage = await requestDeeplApi(account, "/v2/usage", undefined, signal);
+    const used = usage?.character_count;
+    const limit = usage?.character_limit;
+    if (!Number.isSafeInteger(used) || used < 0 || !Number.isSafeInteger(limit) || limit < 0) {
+      throw issue("unavailable");
+    }
+    return { used, limit, checkedAt: now() };
+  }
+
+  async function validateDeeplApi(account) {
+    const usage = await deeplApiUsage(account);
+    const languages = await deeplApiLanguages(account);
+    return { usage, languages };
+  }
+
+  async function translateDeeplApi(account, { text, source, target, signal }) {
+    const body = { text: [text], target_lang: target.toUpperCase() };
+    if (source !== "auto") body.source_lang = source.toUpperCase();
+    const data = await requestDeeplApi(account, "/v2/translate", body, signal);
+    const translation = data?.translations?.[0];
+    if (typeof translation?.text !== "string") throw issue("unavailable");
+    return { text: translation.text, detected: translation.detected_source_language?.toLowerCase() };
+  }
+
   return {
     google: { languages: googleLanguages, translate: translateGoogle },
     deeplFree: { languages: deeplFreeLanguages, translate: translateDeeplFree },
+    deepl: { languages: deeplApiLanguages, usage: deeplApiUsage, validate: validateDeeplApi, translate: translateDeeplApi },
   };
 }

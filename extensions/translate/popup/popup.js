@@ -1,12 +1,12 @@
 import { messages } from "./messages.js";
-import { createDirectProviders } from "./providers.js";
+import { createDirectProviders, deeplApiEndpoints, deeplApiKeyPattern } from "./providers.js";
 
 const launcherId = "djcfkocpgemefcpggkbdpdclbegblcme";
-const service = "http://127.0.0.1:8787";
-const origin = "http://127.0.0.1/*";
 const characterLimit = 5000;
 const translationDelay = 500;
 const spinnerDelay = 150;
+const usageFreshTime = 60_000;
+const deeplUnlimited = 1_000_000_000_000;
 const directProviders = createDirectProviders();
 const preferenceKeys = {
   google: "googleTranslationLanguages",
@@ -22,14 +22,17 @@ const target = $("target");
 const status = $("status");
 const connectionStatus = $("connection-status");
 const settingsStatus = $("settings-status");
-const localStatus = $("local-status");
 const accountStatus = $("account-status");
 const attribution = $("google-attribution");
 let language = "en";
 let preferences = {};
-let token = "";
+let deeplSettings;
+let pendingAccountWrite;
 let account = null;
 let accountCheck;
+let usageReading;
+let usageRequest;
+let usageFailed = false;
 let provider = "google";
 let ready = false;
 let saving = false;
@@ -249,6 +252,7 @@ async function refreshLanguage() {
   }
   $("provider-info").setAttribute("aria-label", t("providerInfo"));
   renderProvider();
+  renderUsage();
   for (const [element, { key, detail, tone }] of notices) show(element, key, detail, tone);
   if (!ready) renderLanguages();
   else for (const field of [source, target]) {
@@ -270,10 +274,8 @@ function updateControls() {
   source.disabled = target.disabled = !ready || !configured || savingTranslationSettings;
   $("copy").disabled = !output.value;
   const accountBusy = !ready || saving || Boolean(accountCheck);
-  $("pair-form").querySelector("button").disabled = accountBusy;
-  $("credentials").disabled = accountBusy || !account;
-  $("disconnect").disabled = accountBusy || !token;
-  $("remove-key").disabled = accountBusy || !account?.endpoint;
+  $("credentials").disabled = accountBusy;
+  $("remove-key").disabled = accountBusy || !deeplSettings;
 }
 
 function renderProvider() {
@@ -293,41 +295,157 @@ function renderProvider() {
 
 function setAccount(next) {
   account = next;
-  if (next?.endpoint) $("endpoint").value = next.endpoint;
   if (provider === "deepl") {
     renderLanguages();
-    const issue = next?.issue ?? (next?.endpoint ? null : next ? "missingKey" : "setup");
+    const issue = next?.issue ?? (next?.languages ? null : "missingKey");
     showConnection(issue, next?.retryAfter, next?.issue ? "error" : "");
   }
-  show(localStatus, next ? "connected" : "pairingHelp", null, next ? "success" : "");
-  if (!next) show(accountStatus, "connectFirst");
-  else if (next.issue) show(accountStatus, next.issue, next.retryAfter, "error");
-  else if (next.endpoint) show(accountStatus, "configured", null, "success");
+  if (next?.issue) show(accountStatus, next.issue, next.retryAfter, "error");
+  else if (next?.languages) show(accountStatus, "configured", null, "success");
   else show(accountStatus, "addKey");
   updateControls();
 }
 
-async function request(path, { method = "GET", body, access = token, signal } = {}) {
-  let response;
+function deeplAccess(settings) {
+  return { origins: [`${deeplApiEndpoints.get(settings.endpoint)}/*`] };
+}
+
+function readDeepLSettings(saved) {
+  if (!deeplApiEndpoints.has(saved?.endpoint) || typeof saved.key !== "string" || !deeplApiKeyPattern.test(saved.key)) {
+    return null;
+  }
+  return saved;
+}
+
+function sameDeepLSettings(first, second) {
+  return first?.endpoint === second?.endpoint && first?.key === second?.key;
+}
+
+function setUsageReading(reading) {
+  if (!Number.isSafeInteger(reading?.used) || reading.used < 0
+      || !Number.isSafeInteger(reading.limit) || reading.limit < 0
+      || !Number.isSafeInteger(reading.checkedAt) || reading.checkedAt <= 0
+      || !Number.isFinite(new Date(reading.checkedAt).getTime())) return;
+  if (usageReading && usageReading.checkedAt > reading.checkedAt) return;
+  usageReading = reading;
+  usageFailed = false;
+}
+
+function renderUsage() {
+  const visible = ready && provider === "deepl" && Boolean(deeplSettings);
+  const settingsOpen = !$("settings").hidden;
+  const meter = $("usage-meter");
+  meter.hidden = !visible || settingsOpen;
+  $("usage-settings").hidden = !visible;
+  if (meter.hidden) {
+    $("usage-details").hidePopover();
+    if (!visible) return;
+  }
+
+  const reading = usageReading;
+  // DeepL uses this sentinel for Pro accounts without a configured cost limit.
+  const hasLimit = Boolean(reading) && !(deeplSettings.endpoint === "pro" && reading.limit === deeplUnlimited);
+  const fraction = hasLimit ? (reading.limit ? Math.min(reading.used / reading.limit, 1) : 1) : 0;
+  const level = fraction >= 1 ? "full" : fraction >= 0.8 ? "warning" : reading && hasLimit ? "normal" : "unknown";
+  const locale = language === "es" ? "es-ES" : "en-US";
+  const numbers = new Intl.NumberFormat(locale, { useGrouping: "always" });
+  const percent = new Intl.NumberFormat(locale, { style: "percent" });
+  const meterLabel = hasLimit ? t("usagePercent").replace("{percent}", percent.format(fraction)) : t("deeplUsage");
+  meter.setAttribute("aria-label", meterLabel);
+  meter.title = meterLabel;
+  meter.dataset.level = level;
+  $("usage-arc").setAttribute("stroke-dasharray", `${fraction * 100} 100`);
+  $("usage-details-plan").textContent = deeplSettings.endpoint === "free" ? "Free" : "Pro";
+
+  const count = reading
+    ? t(hasLimit ? "usageCount" : "usageCountWithoutLimit")
+      .replace("{used}", numbers.format(reading.used)).replace("{limit}", numbers.format(reading.limit))
+    : t("usageUnknown");
+  const updated = reading ? t("usageUpdated").replace("{date}", new Intl.DateTimeFormat(locale, {
+    dateStyle: "short", timeStyle: "short",
+  }).format(reading.checkedAt)) : "";
+  const status = usageRequest ? t("usageLoading") : usageFailed ? t(reading ? "usageStale" : "usageFailed") : "";
+
+  for (const panel of ["usage-details", "usage-settings"]) {
+    $(panel).dataset.level = level;
+    $(`${panel}-count`).textContent = count;
+    const progress = $(`${panel}-progress`);
+    progress.hidden = !hasLimit;
+    progress.max = 1;
+    progress.value = fraction;
+    const remaining = $(`${panel}-remaining`);
+    remaining.hidden = !hasLimit;
+    remaining.textContent = hasLimit ? t("usageRemaining").replace("{remaining}", numbers.format(Math.max(0, reading.limit - reading.used))) : "";
+    $(`${panel}-updated`).hidden = !updated;
+    $(`${panel}-updated`).textContent = updated;
+    $(`${panel}-status`).textContent = status;
+    $(`${panel}-refresh`).disabled = Boolean(usageRequest);
+  }
+}
+
+async function refreshUsage(force = false) {
+  if (!ready || provider !== "deepl" || !deeplSettings || usageRequest) return;
+  if (!force && usageReading && Date.now() - usageReading.checkedAt < usageFreshTime) return;
+  const settings = deeplSettings;
+  const request = new AbortController();
+  usageRequest = request;
+  usageFailed = false;
+  renderUsage();
   try {
-    const deadline = AbortSignal.timeout(26000);
-    response = await fetch(`${service}${path}`, {
-      method,
-      headers: { Authorization: `Bearer ${access}`, "Content-Type": "application/json" },
-      body: body && JSON.stringify(body),
-      signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
-      credentials: "omit",
-      cache: "no-store",
-      redirect: "error",
-    });
-  } catch (error) {
-    throw new Error(error.name === "TimeoutError" ? "timeout" : "offline");
+    if (!await chrome.permissions.contains(deeplAccess(settings)) || request.signal.aborted) throw new Error("denied");
+    const reading = await directProviders.deepl.usage(settings, request.signal);
+    if (usageRequest !== request) return;
+    setUsageReading(reading);
+    renderUsage();
+    await navigator.locks.request("jk-translate-deepl-settings", async () => {
+      if (usageRequest !== request) return;
+      const { deeplApiSettings: saved } = await chrome.storage.local.get({ deeplApiSettings: null });
+      if (usageRequest !== request || !sameDeepLSettings(settings, saved) || saved.usage?.checkedAt > reading.checkedAt) return;
+      await chrome.storage.local.set({ deeplApiSettings: { ...saved, usage: reading } });
+    }).catch(() => {}); // The current reading remains available if caching fails.
+  } catch {
+    if (usageRequest === request) usageFailed = true;
+  } finally {
+    if (usageRequest === request) {
+      usageRequest = undefined;
+      renderUsage();
+    }
   }
-  const result = await response.json().catch(() => null);
-  if (!response.ok || !result) {
-    throw Object.assign(new Error(result?.error ?? "unavailable"), { retryAfter: result?.retryAfter });
+}
+
+function applyDeepLSettings(next, languages) {
+  deeplSettings = next;
+  usageRequest?.abort();
+  usageRequest = undefined;
+  usageReading = undefined;
+  usageFailed = false;
+  setUsageReading(next?.usage);
+  renderUsage();
+  accountCheck = undefined;
+  if (next) $("endpoint").value = next.endpoint;
+  setAccount(languages ? { languages } : null);
+  if (next && !languages) {
+    if (ready && (provider === "deepl" || !$("settings").hidden)) void refreshAccount();
+    else show(accountStatus, "configured", null, "success");
   }
-  return result;
+}
+
+async function saveDeepLSettings(previous, next, languages) {
+  await navigator.locks.request("jk-translate-deepl-settings", async () => {
+    const stored = await chrome.storage.local.get({ deeplApiSettings: null }).catch(() => { throw new Error("storage"); });
+    if (!sameDeepLSettings(previous, readDeepLSettings(stored.deeplApiSettings))) throw new Error("conflict");
+    pendingAccountWrite = next;
+    try {
+      const write = next
+        ? chrome.storage.local.set({ deeplApiSettings: next })
+        : chrome.storage.local.remove("deeplApiSettings");
+      await write.catch(() => { throw new Error("storage"); });
+      applyDeepLSettings(next, languages);
+      $("key").value = "";
+    } finally {
+      pendingAccountWrite = undefined;
+    }
+  });
 }
 
 function stopSpinner() {
@@ -404,22 +522,27 @@ async function persistLanguages() {
 }
 
 function refreshAccount() {
-  if (!token) {
-    setAccount(null);
+  if (!deeplSettings || account?.languages) {
+    setAccount(account);
     return;
   }
   if (provider === "deepl") showConnection("checkingConnection");
   if (accountCheck) return accountCheck;
-  show(localStatus, "checkingConnection");
   show(accountStatus, "checkingConnection");
-  accountCheck = request("/status").then(setAccount).catch((error) => {
-    setAccount(null);
-    report(localStatus, error);
-    if (provider === "deepl") showConnection(error.message, error.retryAfter, "error");
+  const settings = deeplSettings;
+  const check = chrome.permissions.contains(deeplAccess(settings)).then(async (allowed) => {
+    if (!allowed) throw new Error("denied");
+    if (accountCheck !== check) return;
+    const languages = await directProviders.deepl.languages(settings);
+    if (accountCheck === check) setAccount({ languages });
+  }).catch((error) => {
+    if (accountCheck === check) setAccount({ issue: error.message, retryAfter: error.retryAfter });
   }).finally(() => {
+    if (accountCheck !== check) return;
     accountCheck = undefined;
     updateControls();
   });
+  accountCheck = check;
   updateControls();
   return accountCheck;
 }
@@ -431,7 +554,7 @@ function loadProvider(stored) {
   if (provider === "deepl") return refreshAccount();
   showConnection();
   updateControls();
-  if (ready && !$("settings").hidden && token) return refreshAccount();
+  if (ready && !$("settings").hidden) return refreshAccount();
 }
 
 function reverseCode(code, codes, preferred) {
@@ -462,8 +585,10 @@ function showSettings(trigger) {
   openSettings.hidden = true;
   $("provider-tools").hidden = true;
   $("settings").hidden = false;
+  renderUsage();
   $("close-settings").focus();
-  if (ready && !saving && provider !== "deepl" && token) void refreshAccount();
+  if (ready && !saving && !account?.languages) void refreshAccount();
+  if (ready && !saving) void refreshUsage();
 }
 
 openSettings.addEventListener("click", () => showSettings(openSettings));
@@ -474,10 +599,22 @@ $("close-settings").addEventListener("click", () => {
   $("translator").hidden = false;
   openSettings.hidden = false;
   $("provider-tools").hidden = false;
+  renderUsage();
   (settingsTrigger.hidden ? openSettings : settingsTrigger).focus();
 });
 
-const pickerIds = ["source-picker", "target-picker", "provider-picker"];
+const pickerIds = ["source-picker", "target-picker", "provider-picker", "usage-details"];
+
+$("usage-details").addEventListener("beforetoggle", (event) => {
+  if (event.newState !== "open") return;
+  const top = $("usage-meter").getBoundingClientRect().bottom + 4;
+  $("usage-details").style.setProperty("--picker-top", `${top}px`);
+  closeProviderHelp();
+  if (!usageFailed) void refreshUsage();
+});
+for (const id of ["usage-details-refresh", "usage-settings-refresh"]) {
+  $(id).addEventListener("click", () => void refreshUsage(true));
+}
 
 function closePickers() {
   for (const id of pickerIds) $(id).hidePopover();
@@ -624,9 +761,9 @@ async function translate() {
   updateControls();
   try {
     const result = activeProvider === "deepl"
-      ? await request("/translate", {
-        method: "POST",
-        body: { text, ...pair },
+      ? await directProviders.deepl.translate(deeplSettings, {
+        text,
+        ...pair,
         signal: active.controller.signal,
       })
       : await directProviders[activeProvider].translate({
@@ -660,49 +797,32 @@ $("translate").addEventListener("click", () => {
   return translate();
 });
 
-$("pair-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  if (!ready || saving || accountCheck) return;
-  const candidate = $("token").value.trim() || token;
-  if (!/^[a-f0-9]{64}$/.test(candidate)) {
-    show(localStatus, "invalidToken", null, "error");
-    return;
-  }
-  void changeSettings(async () => {
-    if (!await chrome.permissions.request({ origins: [origin] })) throw new Error("denied");
-    const next = await request("/status", { access: candidate });
-    await chrome.storage.local.set({ serviceToken: candidate }).catch(() => { throw new Error("storage"); });
-    token = candidate;
-    $("token").value = "";
-    setAccount(next);
-  }, localStatus, provider === "deepl");
-});
-
-$("disconnect").addEventListener("click", () => void changeSettings(async () => {
-  await chrome.storage.local.remove("serviceToken").catch(() => { throw new Error("storage"); });
-  token = "";
-  setAccount(null);
-  await chrome.permissions.remove({ origins: [origin] }).catch(() => { throw new Error("denied"); });
-}, localStatus, provider === "deepl"));
-
 $("key-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  if (!ready || saving || accountCheck || !account) return;
+  if (!ready || saving || accountCheck) return;
+  const candidate = { endpoint: $("endpoint").value, key: $("key").value.trim() };
+  if (!deeplApiEndpoints.has(candidate.endpoint) || !deeplApiKeyPattern.test(candidate.key)) {
+    show(accountStatus, "credentials", null, "error");
+    return;
+  }
+  const previous = deeplSettings;
   void changeSettings(async () => {
-    const body = { endpoint: $("endpoint").value, key: $("key").value.trim() };
-    setAccount(await request("/key", { method: "PUT", body }));
-    $("key").value = "";
+    if (!await chrome.permissions.request(deeplAccess(candidate))) throw new Error("denied");
+    const { usage, languages } = await directProviders.deepl.validate(candidate);
+    await saveDeepLSettings(previous, { ...candidate, usage }, languages);
   }, accountStatus, provider === "deepl");
 });
 
-$("remove-key").addEventListener("click", () => void changeSettings(async () => {
-  setAccount(await request("/key", { method: "DELETE" }));
-  $("key").value = "";
-}, accountStatus, provider === "deepl"));
+$("remove-key").addEventListener("click", () => {
+  if (!deeplSettings || saving || accountCheck) return;
+  const previous = deeplSettings;
+  void changeSettings(() => saveDeepLSettings(previous, null), accountStatus, provider === "deepl");
+});
 
 function storedSettings() {
   return chrome.storage.local.get({
     serviceToken: "",
+    deeplApiSettings: null,
     translationLanguages: {},
     googleTranslationLanguages: {},
     deeplFreeTranslationLanguages: {},
@@ -717,6 +837,7 @@ function chooseProvider(next) {
     const stored = await storedSettings();
     await chrome.storage.local.set({ translationProvider: next }).catch(() => { throw new Error("storage"); });
     provider = next;
+    renderUsage();
     await loadProvider(stored);
   });
 }
@@ -744,6 +865,20 @@ chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
 });
 window.addEventListener("focus", refreshLanguage);
 
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local" || !changes.deeplApiSettings) return;
+  const next = readDeepLSettings(changes.deeplApiSettings.newValue);
+  if (pendingAccountWrite !== undefined && sameDeepLSettings(next, pendingAccountWrite)) return;
+  if (deeplSettings !== undefined && sameDeepLSettings(next, deeplSettings)) {
+    setUsageReading(next?.usage);
+    renderUsage();
+    return;
+  }
+  if (provider === "deepl") invalidate();
+  deepLRequest?.controller.abort();
+  applyDeepLSettings(next);
+});
+
 show(status, "waitingForText");
 setAccount(null);
 await refreshLanguage();
@@ -754,7 +889,8 @@ try {
   }
   provider = providerNames.has(stored.translationProvider) ? stored.translationProvider : "google";
   preferences = stored[preferenceKeys[provider]] ?? {};
-  token = stored.serviceToken;
+  if (stored.serviceToken) await chrome.storage.local.remove("serviceToken").catch(() => {});
+  if (deeplSettings === undefined) applyDeepLSettings(readDeepLSettings(stored.deeplApiSettings));
   renderLanguages();
   updateControls();
   await loadProvider(stored);
@@ -764,6 +900,9 @@ try {
   report(settingsStatus, error);
 } finally {
   ready = true;
+  renderUsage();
   updateControls();
-  if (!$("settings").hidden && provider !== "deepl" && token) void refreshAccount();
+  if ((!account && provider === "deepl" && deeplSettings) || (!$("settings").hidden && provider !== "deepl")) {
+    void refreshAccount();
+  }
 }

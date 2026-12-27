@@ -13,9 +13,10 @@ Consulta [`spec.md`](spec.md) para conocer el alcance del proyecto y las decisio
 ## Gestiona la rama de trabajo
 
 - Antes de editar, comprueba la rama actual y si hay cambios locales. Selecciona, crea o cambia a la rama que corresponda por tu cuenta. Conserva los cambios existentes y evita trasladarlos a otra rama por accidente. Si no puedes seguir sin interferir con ellos, consulta al usuario.
-- Usa `main` para documentación común y ajustes pequeños que puedas dejar verificados en la misma sesión. Mantén `main` en condiciones de publicar.
-- Para una extensión nueva o un trabajo que vaya a quedar en curso, reutiliza `ext/<nombre>` si ya existe; si no, créala desde `main`. Mantén una rama temporal por extensión en desarrollo. Si hace falta tener dos ramas abiertas en carpetas distintas, puedes usar *worktrees*.
-- Cuando la extensión esté verificada, intégrala en `main`. La versión queda identificada por su tag; la rama de trabajo puede cerrarse cuando ya no se necesite. Sigue el flujo de publicación de `spec.md` y no publiques sin autorización.
+- Usa `dev` para el trabajo diario del launcher, las extensiones y los cambios compartidos. Si una tarea depende de la anterior, continúa en `dev` para trabajar sobre los cambios ya integrados allí.
+- Reserva `main` para cambios verificados. Integra desde `dev` cuando el conjunto esté listo, aunque todavía no toque publicar. Si `main` recibe un cambio directo, incorpóralo en `dev` antes de continuar allí.
+- Abre una rama temporal desde `dev` solo para aislar un experimento o trabajar en paralelo. Integra en `dev` lo que vaya a conservarse y cierra la rama cuando deje de hacer falta. Usa *worktrees* si las tareas necesitan carpetas separadas.
+- Sigue el flujo de publicación de `spec.md`: los tags identifican las versiones publicadas. No publiques sin autorización.
 - **Commits y push.** No hagas commits sin autorización explícita del usuario. Si el usuario dice «haz commit», incluye solo los cambios de la tarea en la rama que corresponda. Si dice «haz commit y push», haz el commit en esa rama y súbelo a su rama remota correspondiente, sin pedir una segunda confirmación. Autorizar solo el commit no autoriza el push.
 
 ## Prioriza la ligereza

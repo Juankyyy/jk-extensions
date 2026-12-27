@@ -48,6 +48,8 @@ Se emplean Manifest V3, HTML, CSS y JavaScript nativos, sin compilación ni depe
 
 ## Distribución y versiones
 
+El trabajo diario se hace en `dev`, donde se prueban juntos el launcher y las extensiones. `main` reúne los cambios verificados y puede avanzar entre publicaciones. Los tags de release identifican los commits publicados.
+
 Cada publicación tiene una única release de GitHub con un tag del proyecto en formato `v<versión>`, por ejemplo, `v0.1.0`. Puede incluir el launcher, una o varias extensiones, o cualquier combinación de ellos. Solo incluye los paquetes que se publican por primera vez o se actualizan en esa ocasión.
 
 El launcher y cada extensión mantienen su propia versión en `manifest.json`, independiente de la versión de la release. Cada ZIP se instala por separado y su nombre identifica el componente, su versión y el navegador. Los paquetes que no cambian conservan su versión y sus descargas anteriores.
@@ -56,10 +58,10 @@ Para JK Launcher, usa el nombre `jk-launcher-<versión>-<navegador>.zip`, por ej
 
 Por ejemplo, `jk-extensions v0.1.0` puede incluir JK Launcher `0.1.0` y JK YouTube `0.1.0`; `jk-extensions v0.1.1`, solo JK Launcher `0.1.1`; y `jk-extensions v0.1.2`, JK Launcher `0.1.2`, JK Volume `0.1.0` y JK YouTube `0.1.1`. Sus ZIP para la plataforma Chromium se llaman, respectivamente, `jk-launcher-0.1.2-chrome.zip`, `volume-0.1.0-chrome.zip` y `youtube-tweaks-0.1.1-chrome.zip`.
 
-1. Termina en sus ramas los componentes que se van a publicar y prepara cada ZIP con `manifest.json` y una copia de `LICENSE` en la raíz.
-2. Descomprime cada ZIP y carga la carpeta en el navegador que se vaya a verificar. Comprueba que se instala y que funcionan la utilidad y sus ajustes. Aplica las verificaciones de ligereza de `AGENTS.md`.
-3. Integra en `main` y etiqueta el commit que contiene todos los paquetes verificados. Si un paquete cambia al integrar, vuelve a prepararlo y probarlo antes de etiquetar.
-4. Publica una sola release para ese tag, con todos los ZIP verificados como adjuntos. Comprueba sus enlaces directos después de publicar.
+1. Verifica en `dev` los cambios que se van a integrar y pásalos a `main` cuando estén listos. Esta integración puede hacerse antes de decidir cuándo publicar.
+2. Para publicar, elige el commit de `main` que se va a etiquetar y prepara desde ese commit cada ZIP con `manifest.json` y una copia de `LICENSE` en la raíz.
+3. Descomprime cada ZIP y carga la carpeta en el navegador que se vaya a verificar. Comprueba que se instala y que funcionan la utilidad y sus ajustes. Si la publicación incluye cambios compartidos, prueba juntos los componentes afectados. Aplica las verificaciones de ligereza de `AGENTS.md`.
+4. Etiqueta el commit del que salieron los ZIP verificados y publica una sola release para ese tag, con los ZIP como adjuntos. Comprueba sus enlaces directos después de publicar.
 
 En las primeras versiones, la instalación es manual: descarga y descomprime el ZIP, activa **Modo desarrollador** en el gestor de extensiones del navegador y elige **Cargar descomprimida** para seleccionar la carpeta con `manifest.json`. Para actualizar, reemplaza los archivos de esa carpeta con los de la nueva versión y pulsa **Recargar** en el gestor de extensiones. Los nombres de las opciones pueden variar entre navegadores.
 

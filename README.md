@@ -7,98 +7,69 @@
 <p align="center">
   <img src="https://shieldcn.dev/badge/platform-Chromium.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;color=3f3f46" alt="Platform: Chromium">
   <img src="https://shieldcn.dev/badge/manifest-V3.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;color=3f3f46" alt="Manifest V3">
+  <a href="#-extensions"><img src="https://shieldcn.dev/badge/extensions-3.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;color=3f3f46" alt="Extensions: 3"></a>
   <a href="LICENSE"><img src="https://shieldcn.dev/badge/license-GPL%203.0.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;logo=lu:Scale&amp;logoColor=A1A1AA&amp;color=3f3f46" alt="License: GPL-3.0"></a>
 </p>
 
-**JK Extensions** is a collection of lightweight browser extensions for everyday
-tasks. **JK Launcher** is the recommended way to discover and manage them.
+Translate text from a popup, adjust the volume of individual tabs, or open YouTube channels directly on their Videos tab. Each extension works on its own. **JK Launcher** is the recommended way to browse the catalog and manage the extensions you install.
 
-**[Download JK Launcher][launcher-download]** · [Browse individual extensions](#-extensions)
+**[Download JK Launcher][launcher-download]** · [Browse individual extensions](#-extensions) · [GitHub Releases][releases]
 
-[launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/jk-launcher-0.2.1-chrome.zip
+The project targets Chromium with Manifest V3. Compatibility varies by browser, and Firefox is not currently supported.
 
-The project currently targets the Chromium extension platform. Compatibility with
-individual browsers has not necessarily been verified. Firefox is a future goal, not
-a supported browser yet.
+## 🚀 Getting started
 
-## ✨ JK Launcher
+1. Download [JK Launcher][launcher-download] or an [individual extension](#-extensions), then extract the ZIP.
+2. Open the browser's extension manager and turn on **Developer mode**.
+3. Select **Load unpacked** and choose the folder containing `manifest.json`. Keep that folder in place so the browser can load it.
+4. If you installed JK Launcher, open it from the browser's extensions menu. Use **Store** to download another extension and repeat steps 1–3 for its ZIP.
 
-JK Launcher brings the project catalog together in one popup:
-
-- **Home**: see how many catalog extensions are available, installed, active or
-  disabled. Select the active JK YouTube row to open its settings.
-- **Extensions**: check catalog extensions and enable or disable installed ones. Open an
-  active extension's settings when available.
-- **Store**: find download links and manual installation instructions for extensions in
-  the catalog.
-- **Settings**: choose the interface language, check for updates, configure automatic checks and manage download tracking.
-- **Updates**: by default, opening the popup checks GitHub for stable releases of the launcher and
-  catalog extensions. You can disable this in Settings or check manually. There is no background
-  polling, and installations and updates remain manual.
-
-The launcher and compatible JK extensions default to English. Choose **Settings → Language → Español** in JK Launcher to switch them to Spanish. When using an extension on its own, choose the language in that extension’s settings.
+**To update:** download the new ZIP, extract it over the existing folder, and select **Reload** in the browser's extension manager.
 
 ## 🧩 Extensions
 
 ### <img src="extensions/translate/icons/icon-32.png" alt="" width="32" height="32" align="absmiddle"> JK Translate
 
-Type or paste text in the popup to translate automatically after a short pause. Search and favorite languages, see the detected language in the source picker, swap languages, and copy the result. Use the provider badge to switch providers or read the active provider’s disclosure. Google Translate is the default and works without an account or API key. **DeepL · Experimental** offers free translations without an API key. For **DeepL API**, save your own Free or Pro API key in Settings to connect directly to DeepL and check your account's character usage. Google Translate and DeepL · Experimental use public web endpoints that may be rate-limited or change without notice. See the [provider setup](docs/translate.md).
+- Translate text automatically as you type or paste it into the popup.
+- Detect the source language, search and favorite languages, swap them, and copy the result.
+- Use Google Translate or DeepL Experimental without an API key.
+- Connect to DeepL API Free or Pro with your own key and track character usage.
+
+[Download JK Translate ZIP][translate-download] · [Provider setup and limitations](docs/translate.md)
 
 ### <img src="extensions/volume/icons/icon-32.png" alt="" width="32" height="32" align="absmiddle"> JK Volume
 
-Open JK Volume from the browser’s extensions menu to adjust the active tab. You do not need to pin it.
+- Adjust the active tab's volume from 0% to 600% or reset it to 100%.
+- Set a lower volume limit in Settings.
+- Find and switch to tabs that are playing audio or have an active adjustment.
 
-- Adjust each tab from 0% to 600% and reset it to its original volume.
-- See the slider and percentage change color as the volume rises above 200%.
-- Find and switch to tabs with audio or an active adjustment.
-- Set a maximum volume in the extension's local settings. Requires the APIs available
-  in Chromium 116 or later; support varies by browser.
+Open JK Volume from the browser's extensions menu. It requires APIs available in Chromium 116 or later.
+
+[Download JK Volume ZIP][volume-download]
 
 ### <img src="extensions/youtube-tweaks/icons/icon-32.png" alt="" width="32" height="32" align="absmiddle"> JK YouTube
 
-Lightweight improvements for YouTube.
+- Open YouTube channels on the **Videos** tab by default.
+- Visit **Home** manually or turn off the redirect in Settings.
 
-- Open YouTube channels on the Videos tab by default. You can still navigate back to
-  Home manually or turn this feature off in the extension's settings.
+[Download JK YouTube ZIP][youtube-download]
 
-## 🚀 Getting started
+## ✨ JK Launcher
 
-### Start with JK Launcher (recommended)
+- **Home** summarizes how many catalog extensions are available, installed, active, or disabled.
+- **Extensions** lets you enable or disable installed catalog extensions and open their settings when available.
+- **Store** shows the catalog, download links, and installation instructions.
+- **Settings** lets you choose the interface language, check for updates, and manage optional download tracking. By default, opening the popup checks GitHub for stable releases. You can turn off automatic checks and still check manually.
 
-1. [Download JK Launcher][launcher-download] and extract the ZIP.
-2. Open the browser's extension manager and turn on **Developer mode**.
-3. Select **Load unpacked** and choose the extracted folder containing `manifest.json`.
-   Keep that folder for the browser to use.
-4. Open **JK Launcher** from the browser's extensions toolbar. Use **Store** (**Tienda**) to find
-   extensions and download their ZIPs, then load each one manually using the same
-   steps. Use **Extensions** (**Extensiones**) to enable or disable installed extensions and
-   open their settings when available.
-
-The browser may display a permission warning when the launcher is installed or updated.
-
-### Install an individual extension
-
-Each extension works on its own. Download its ZIP from
-[GitHub Releases](https://github.com/Juankyyy/jk-extensions/releases), extract it,
-and load the folder containing `manifest.json` using the steps above.
-
-To update, replace that folder's files with the new version and select **Reload** in
-the browser's extension manager.
+The launcher and extensions default to English. Set **Settings → Language → Español** in JK Launcher to switch it and compatible extensions to Spanish. If you use an extension on its own, choose the language in that extension's settings.
 
 ## 🔐 Permissions and data
 
-- **Extension management (`management`)** is required. The launcher queries the browser's
-  installed extensions to identify catalog entries and lets you enable or disable them
-  when you choose. If the query fails, their state is shown as unchecked rather than
-  assumed.
-- **Downloads (`downloads`)** is optional and can be granted or removed under
-  **Settings → Permissions**. It gives access to the browser's download history; the launcher searches
-  for completed downloads matching catalog or latest release URLs. It does not scan folders, and the browser's
-  information about whether a downloaded file still exists may be out of date.
-- Each extension’s settings are stored locally. The launcher’s service worker shares the language preference with supported JK extensions on request and when it changes. The launcher has no content scripts or periodic background polling.
-- **GitHub API access** is used while the popup is open to check public releases.
-  If the check fails, the store still offers its bundled catalog link, which may be old.
-- **Storage (`storage`)** keeps the launcher’s language and automatic update-check preferences locally.
+- **Extension management (`management`)** is required for JK Launcher. It identifies installed catalog extensions and lets you enable or disable them. The browser may show a permission warning when you install or update the launcher.
+- **Download tracking (`downloads`)** is optional under **Settings → Permissions**. The launcher matches completed entries in the browser's download history against catalog and release URLs. It does not scan folders.
+- **Update checks** use the public GitHub API while the launcher popup is open. If a check fails, Store can still offer the download links bundled with the launcher. There is no background polling.
+- **Settings** are stored locally. The launcher shares its language preference with compatible JK extensions.
+- **Translation** sends the text you type or paste to the selected provider. JK Translate does not access the pages you visit. Google Translate and DeepL Experimental use web endpoints that may be rate-limited or change without notice. See the [provider details](docs/translate.md).
 
 ## 🛠️ For developers
 
@@ -149,3 +120,9 @@ The bundled [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk) fon
 ---
 
 <p align="center">⭐ <strong>Finding it useful?</strong> A star helps other people discover the project.</p>
+
+[launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/jk-launcher-0.2.1-chrome.zip
+[translate-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/translate-0.1.0-chrome.zip
+[volume-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/volume-0.1.2-chrome.zip
+[youtube-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/youtube-tweaks-0.1.3-chrome.zip
+[releases]: https://github.com/Juankyyy/jk-extensions/releases

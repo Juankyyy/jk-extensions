@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { test } = require("node:test");
+const { randomUUID } = require("node:crypto");
 const vm = require("node:vm");
 
 const folder = join(__dirname, "../extensions/translate/popup");
@@ -9,6 +10,9 @@ const html = readFileSync(join(folder, "popup.html"), "utf8");
 const messages = readFileSync(join(folder, "messages.js"), "utf8").replace("export const", "const");
 const providers = readFileSync(join(folder, "providers.js"), "utf8").replace(/^export /gm, "");
 const popup = readFileSync(join(folder, "popup.js"), "utf8").replace(/^import[^\n]+\n/gm, "");
+const background = readFileSync(join(folder, "../background.js"), "utf8");
+const workers = new WeakMap();
+const popupUrl = "chrome-extension://test/popup/popup.html";
 const googleKeyUrl = "https://translate.googleapis.com/_/translate_http/_/js/k=translate_http.tr.en_US.YusFYy3P_ro.O/am=AAg/d=1/exm=el_conf/ed=1/rs=AN8SPfq1Hb8iJRleQqQc8zhdzXmF9E56eQ/m=el_main";
 const googleTranslateUrl = "https://translate-pa.googleapis.com/v1/translateHtml";
 const deeplFreeUrl = "https://oneshot-free.www.deepl.com/v1/translate";
@@ -114,6 +118,29 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
       if (oldValue !== undefined) events.dispatch({ [name]: { oldValue } });
     },
   };
+  const savedSession = overrides.session ?? {};
+  if (!workers.has(savedSession)) {
+    const session = {
+      async get(defaults) { return { ...defaults, ...savedSession }; },
+      async set(values) {
+        await overrides.beforeSessionWrite?.();
+        Object.assign(savedSession, values);
+      },
+      async remove(name) { delete savedSession[name]; },
+    };
+    vm.runInNewContext(background, {
+      chrome: {
+        storage: { session },
+        runtime: {
+          getURL: () => popupUrl,
+          onMessage: { addListener: (listener) => workers.set(savedSession, listener) },
+        },
+      },
+    });
+  }
+  const sendToWorker = (message) => new Promise((resolve) => {
+    workers.get(savedSession)(message, { url: popupUrl }, resolve);
+  });
   const fetchMock = async (url, options = {}) => {
     requests.push({ url, options });
     if (url === googleKeyUrl) return new Response(`{"x-goog-api-key":"${key}"}`, { status: 200 });
@@ -129,7 +156,7 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
     }
     if (url.endsWith(deeplLanguagesPath)) {
       return overrides.languages
-        ? overrides.languages(url, options)
+        ? overrides.languages(url, options, (id) => elements.get(id))
         : Response.json(["en", "es"].map((lang) => ({ lang, usable_as_source: true, usable_as_target: true })));
     }
     if (url.endsWith("/v2/usage")) {
@@ -166,7 +193,9 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
         },
       },
       runtime: {
-        sendMessage: async () => (overrides.launcherLanguage ? { language: overrides.launcherLanguage } : null),
+        sendMessage: async (destination) => typeof destination === "object"
+          ? sendToWorker(destination)
+          : (overrides.launcherLanguage ? { language: overrides.launcherLanguage } : null),
         onMessageExternal: {
           addListener(listener) { externalListener = listener; },
         },
@@ -179,6 +208,7 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
     clearTimeout: (id) => timers.delete(id),
     AbortController,
     AbortSignal,
+    crypto: { randomUUID },
     Response,
     fetch: fetchMock,
   };
@@ -246,6 +276,117 @@ test("the popup defaults to Google, makes no requests on open, and translates di
   assert.equal(requests[0].options.credentials, "omit");
   assert.equal(get("status").dataset.tone, "success");
   assert.match(get("status").textContent, /Translation ready/);
+});
+
+test("reopening restores the draft immediately after typing and restores its result without retranslating", async () => {
+  const session = {};
+  const first = await openPopup({}, { session });
+  first.get("input").value = "Hello\nworld";
+  first.get("input").listeners.input();
+  assert.equal(first.requests.length, 0);
+
+  const second = await openPopup({}, { session });
+  assert.equal(second.get("input").value, "Hello\nworld");
+  assert.equal(second.get("output").value, "");
+  await second.advance(500);
+  assert.equal(second.requests.length, 0);
+  await second.get("translate").listeners.click();
+  assert.equal(second.get("output").value, "Hola");
+
+  const third = await openPopup({}, { session });
+  assert.equal(third.get("input").value, "Hello\nworld");
+  assert.equal(third.get("output").value, "Hola");
+  assert.equal(third.get("copy").disabled, false);
+  assert.equal(third.get("google-attribution").hidden, false);
+  assert.equal(third.get("source").value, "auto");
+  assert.match(third.get("source").textContent, /English/);
+  await third.advance(500);
+  assert.equal(third.requests.length, 0);
+
+  third.get("input").value = "New draft";
+  third.get("input").listeners.input();
+  const fourth = await openPopup({}, { session });
+  assert.equal(fourth.get("input").value, "New draft");
+  assert.equal(fourth.get("output").value, "");
+  fourth.get("clear").listeners.click();
+  const cleared = await openPopup({}, { session });
+  assert.equal(Object.hasOwn(session, "translationDraft"), false);
+  assert.equal(cleared.get("input").value, "");
+  assert.equal(cleared.get("output").value, "");
+});
+
+test("a late translation in another window cannot overwrite a newer draft", async () => {
+  const session = {};
+  let finishTranslation;
+  const first = await openPopup({}, {
+    session,
+    google: () => new Promise((resolve) => { finishTranslation = resolve; }),
+  });
+  first.get("input").value = "Old draft";
+  first.get("input").listeners.input();
+  const translation = first.get("translate").listeners.click();
+  await waitFor(() => finishTranslation);
+
+  const second = await openPopup({}, { session });
+  second.get("input").value = "New draft";
+  second.get("input").listeners.input();
+  finishTranslation(Response.json([["<pre>Antiguo</pre>"], ["en"]]));
+  await translation;
+  const reopened = await openPopup({}, { session });
+  assert.equal(reopened.get("input").value, "New draft");
+  assert.equal(reopened.get("output").value, "");
+});
+
+test("clearing while a draft write is pending leaves the next popup empty", async () => {
+  const session = {};
+  let finishWrite;
+  const first = await openPopup({}, {
+    session,
+    beforeSessionWrite: () => new Promise((resolve) => { finishWrite = resolve; }),
+  });
+  first.get("input").value = "Draft";
+  first.get("input").listeners.input();
+  await waitFor(() => finishWrite);
+  first.get("clear").listeners.click();
+  const next = openPopup({}, { session });
+  finishWrite();
+  const reopened = await next;
+  assert.equal(reopened.get("input").value, "");
+  assert.equal(Object.hasOwn(session, "translationDraft"), false);
+});
+
+test("a saved DeepL API result survives a failed language check but not a changed target", async () => {
+  const session = {};
+  const settings = {
+    translationProvider: "deepl",
+    deeplApiSettings: savedDeepL,
+    translationLanguages: { source: "en", target: "es" },
+  };
+  const first = await openPopup(settings, { session });
+  first.get("input").value = "Hello";
+  first.get("input").listeners.input();
+  await first.get("translate").listeners.click();
+
+  let whileChecking;
+  const offline = await openPopup(settings, {
+    session,
+    async languages(url, options, get) {
+      whileChecking = { output: get("output").value, copyDisabled: get("copy").disabled };
+      throw new TypeError("Offline");
+    },
+  });
+  assert.deepEqual(whileChecking, { output: "Hola", copyDisabled: false });
+  assert.equal(offline.get("output").value, "Hola");
+  assert.equal(offline.get("copy").disabled, false);
+  assert.match(offline.get("connection-status").textContent, /check your connection/i);
+  assert.equal(offline.requests.some(({ url }) => url.endsWith("/v2/translate")), false);
+
+  const changed = await openPopup({ ...settings, translationLanguages: { source: "en", target: "en" } }, { session });
+  assert.equal(changed.get("input").value, "Hello");
+  assert.equal(changed.get("output").value, "");
+
+  const unconfigured = await openPopup({ ...settings, deeplApiSettings: null }, { session });
+  assert.equal(unconfigured.get("output").value, "");
 });
 
 test("favorites are shared by both pickers and restored without duplicating languages", async () => {
@@ -576,13 +717,18 @@ test("the setup notice opens DeepL settings and returns focus to its trigger", a
   assert.equal(get("deepl-settings").hidden, false);
   assert.equal(requests.length, 0);
 
+  assert.equal(get("close-settings").hidden, true);
   get("setup-settings").listeners.click();
   assert.equal(get("translator").hidden, true);
   assert.equal(get("settings").hidden, false);
+  assert.equal(get("open-settings").hidden, true);
+  assert.equal(get("close-settings").hidden, false);
   assert.equal(focused(), "close-settings");
   get("close-settings").listeners.click();
   assert.equal(get("translator").hidden, false);
   assert.equal(get("settings").hidden, true);
+  assert.equal(get("open-settings").hidden, false);
+  assert.equal(get("close-settings").hidden, true);
   assert.equal(focused(), "setup-settings");
 });
 
@@ -868,6 +1014,8 @@ test("the popup follows the launcher language and ignores other extensions", asy
   assert.match(ui.get("status").textContent, /Introduce texto/);
   assert.equal(ui.get("open-settings")["aria-label"], "Ajustes");
   assert.equal(ui.get("open-settings").title, "Ajustes");
+  assert.equal(ui.get("close-settings")["aria-label"], "Volver a la traducción");
+  assert.equal(ui.get("close-settings").title, "Volver a la traducción");
 
   assert.equal(ui.receiveLauncherMessage({ type: "jk:language-changed" }, "unrelated"), undefined);
   assert.match(ui.get("status").textContent, /Introduce texto/);
@@ -880,4 +1028,6 @@ test("the popup follows the launcher language and ignores other extensions", asy
   assert.equal(ui.get("language").value, "en");
   assert.equal(ui.get("open-settings")["aria-label"], "Settings");
   assert.equal(ui.get("open-settings").title, "Settings");
+  assert.equal(ui.get("close-settings")["aria-label"], "Back to translation");
+  assert.equal(ui.get("close-settings").title, "Back to translation");
 });

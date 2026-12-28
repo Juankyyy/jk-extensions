@@ -31,6 +31,7 @@ The project targets Chromium with Manifest V3. Compatibility varies by browser, 
 ### <img src="extensions/translate/icons/icon-32.png" alt="" width="32" height="32" align="absmiddle"> JK Translate
 
 - Translate text automatically as you type or paste it into the popup.
+- Write and read longer passages in a larger popup that remembers your current draft and translation during the browser session.
 - Detect the source language, search and favorite languages, swap them, and copy the result.
 - Use Google Translate or DeepL Experimental without an API key.
 - Connect to DeepL API Free or Pro with your own key and track character usage.

@@ -7,13 +7,15 @@
     "version": "0.1.0",
     "features": [
       "Type or paste text to translate automatically. Detect, search, favorite, and swap languages, or copy the result.",
-      "Use Google Translate by default, try DeepL Experimental without a key, or connect directly to DeepL API Free or Pro with your own key and check your account usage."
+      "Use Google Translate by default, try DeepL Experimental without a key, or connect directly to DeepL API Free or Pro with your own key and check your account usage.",
+      "Write and read longer passages in a larger popup that remembers your current draft and translation during the browser session."
     ],
     "es": {
       "description": "Traduce texto directamente en el popup.",
       "features": [
         "Escribe o pega texto para traducirlo automáticamente. Detecta, busca, marca como favoritos e intercambia idiomas, o copia el resultado.",
-        "Usa Google Translate por defecto, prueba DeepL Experimental sin clave o conéctate directamente a DeepL API Free o Pro con tu clave y consulta el consumo de tu cuenta."
+        "Usa Google Translate por defecto, prueba DeepL Experimental sin clave o conéctate directamente a DeepL API Free o Pro con tu clave y consulta el consumo de tu cuenta.",
+        "Escribe y lee textos largos en un popup más amplio que recuerda el borrador y la traducción durante la sesión del navegador."
       ]
     },
     "downloadUrl": "https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/translate-0.1.0-chrome.zip"

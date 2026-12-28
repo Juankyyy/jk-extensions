@@ -52,6 +52,11 @@
           <circle cx="12" cy="12" r="3"/>
         </svg>
       </button>
+      <button id="close-settings" class="secondary settings-button" type="button" aria-controls="translator" aria-label="Back to translation" title="Back to translation" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 12H4m7-7-7 7 7 7"/>
+        </svg>
+      </button>
     </div>
     <section id="usage-details" class="picker settings-card usage-details" popover aria-labelledby="usage-details-title">
       <div class="usage-header">
@@ -101,7 +106,7 @@
         <label for="input" data-message="input">Text to translate</label>
         <button id="clear" class="quiet" type="button" data-message="clear" disabled>Clear</button>
       </div>
-      <textarea id="input" rows="4" dir="auto" aria-describedby="character-count limit-warning" placeholder="Type or paste text"></textarea>
+      <textarea id="input" rows="5" dir="auto" aria-describedby="character-count limit-warning" placeholder="Type or paste text" disabled></textarea>
       <div class="panel-footer">
         <p id="limit-warning" class="limit-warning" role="status"></p>
         <p id="character-count" class="character-count">0 / 5,000 characters</p>
@@ -113,7 +118,7 @@
         <label for="output" data-message="output">Translation</label>
         <button id="copy" class="quiet" type="button" data-message="copy" disabled>Copy</button>
       </div>
-      <textarea id="output" rows="4" dir="auto" aria-describedby="status" readonly></textarea>
+      <textarea id="output" rows="5" dir="auto" aria-describedby="status" readonly></textarea>
       <div class="panel-footer result-footer">
         <span id="translation-spinner" class="spinner" aria-hidden="true" hidden></span>
         <p id="status" role="status">Enter text to get started.</p>
@@ -124,10 +129,7 @@
     </div>
   </main>
   <section id="settings" aria-labelledby="settings-title" hidden>
-    <div class="settings-header">
-      <h2 id="settings-title" data-message="settings">Settings</h2>
-      <button id="close-settings" class="secondary" type="button" data-message="backToTranslation">Back to translation</button>
-    </div>
+    <h2 id="settings-title" data-message="settings">Settings</h2>
     <div id="deepl-settings">
       <form id="key-form" class="settings-card" aria-labelledby="account-title">
         <h3 id="account-title" data-message="deeplAccount">DeepL account</h3>

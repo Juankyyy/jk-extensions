@@ -112,6 +112,8 @@ JK YouTube abre la pestaña **Vídeos** al entrar en la portada de un canal en `
 
 La opción **Abrir los canales en Vídeos** está activada por defecto. Se guarda en `chrome.storage.local` y se puede cambiar desde la página de opciones sin recargar las pestañas abiertas. El script escucha eventos de YouTube y del navegador y utiliza `location.replace()` para no añadir la portada redirigida al historial. Los cambios de YouTube pueden requerir revisar sus eventos. No hay dependencias, sondeo, service worker ni acceso a otros sitios.
 
+**Corregir controles multimedia** está activada por defecto y se guarda por separado en `chrome.storage.local`. El cambio se aplica al recargar las pestañas de YouTube. En la página de reproducción de escritorio, un script en el contexto de YouTube dirige Reproducir y Pausar al vídeo principal cuando puede verificar su identidad. También sincroniza el estado declarado y conserva o corrige los metadatos cuando dispone de información del reproductor. La carátula solo se usa si YouTube ya la proporciona y corresponde al vídeo. Las vistas previas, los demás controles y las páginas sin un reproductor principal verificado conservan su funcionamiento. El navegador decide qué pestaña recibe los comandos multimedia.
+
 Para verificar el ZIP en el navegador:
 
 - Abre directamente la URL base y `/featured` de canales con los formatos admitidos. Comprueba que se conservan los parámetros y el fragmento.
@@ -119,6 +121,8 @@ Para verificar el ZIP en el navegador:
 - Abre enlaces directos a Vídeos, Shorts, En directo y otras pestañas sin que se redirijan.
 - Desactiva y activa la opción con pestañas de YouTube abiertas. Reinicia el navegador y verifica que se conserva la preferencia.
 - Repite las comprobaciones en escritorio y en `m.youtube.com`.
+- En Windows, prueba con el vídeo principal en pausa y en reproducción. Pasa por varias miniaturas, adelanta y retrocede en una vista previa, y usa los controles multimedia del navegador, Windows y un dispositivo externo. Comprueba el estado, el título, el autor y la carátula. Repite con las miniaturas en otra pestaña y con dos pestañas que reproducen vídeos.
+- Cambia de vídeo sin recargar y prueba playlists, anuncios, directos, Shorts, minirreproductor y PiP. Desactiva y activa **Corregir controles multimedia**, recarga y comprueba que el ajuste de canales sigue funcionando de forma independiente.
 
 ## JK Volume
 

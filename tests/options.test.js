@@ -11,28 +11,82 @@ const source = fs.readFileSync(
   'utf8'
 );
 
-test('a delayed initial read does not overwrite a newer setting', () => {
-  const checkbox = { checked: false, disabled: true, addEventListener() {} };
+function optionsPage() {
+  function checkbox() {
+    return {
+      checked: false,
+      disabled: true,
+      addEventListener(_type, listener) { this.change = listener; }
+    };
+  }
+  const channelVideos = checkbox();
+  const mediaControls = checkbox();
   const status = { textContent: '' };
-  let finishSettings;
+  const elements = {
+    '#open-channel-videos': channelVideos,
+    '#fix-media-controls': mediaControls,
+    '#status': status
+  };
+  const runtime = {};
+  let settingsCallback;
   let storageListener;
+  let pendingWrite;
   vm.runInNewContext(source, {
     startLanguage: () => ({ text: (element, message) => { element.textContent = message; } }),
-    document: {
-      querySelector(selector) {
-        return selector === '#open-channel-videos' ? checkbox : status;
-      }
-    },
+    document: { querySelector: (selector) => elements[selector] },
     chrome: {
-      runtime: {},
+      runtime,
       storage: {
-        local: { get(_defaults, callback) { finishSettings = callback; } },
+        local: {
+          get(defaults, callback) { settingsCallback = (settings) => callback({ ...defaults, ...settings }); },
+          set(settings, callback) { pendingWrite = { settings, callback }; }
+        },
         onChanged: { addListener(listener) { storageListener = listener; } }
       }
     }
   });
-  storageListener({ openChannelVideos: { newValue: false } }, 'local');
-  finishSettings({ openChannelVideos: true });
-  assert.equal(checkbox.checked, false);
-  assert.equal(checkbox.disabled, false);
+  return {
+    channelVideos,
+    mediaControls,
+    status,
+    finishSettings: settingsCallback,
+    changeSetting(key, value) { storageListener({ [key]: { newValue: value } }, 'local'); },
+    finishWrite(error) {
+      runtime.lastError = error;
+      pendingWrite.callback();
+      delete runtime.lastError;
+      return { ...pendingWrite.settings };
+    }
+  };
+}
+
+test('a delayed initial read does not overwrite a newer setting or block an unrelated setting', () => {
+  const app = optionsPage();
+  app.changeSetting('openChannelVideos', false);
+  app.finishSettings();
+  assert.equal(app.channelVideos.checked, false);
+  assert.equal(app.channelVideos.disabled, false);
+  assert.equal(app.mediaControls.checked, true);
+  assert.equal(app.mediaControls.disabled, false);
+});
+
+test('media controls can be saved independently and recover the latest preference on error', () => {
+  const app = optionsPage();
+  app.finishSettings({ fixMediaControls: false });
+  assert.equal(app.mediaControls.checked, false);
+  app.mediaControls.checked = true;
+  app.mediaControls.change();
+  assert.deepEqual(app.finishWrite(), { fixMediaControls: true });
+  assert.equal(app.channelVideos.checked, true);
+  assert.equal(app.mediaControls.checked, true);
+
+  app.mediaControls.checked = false;
+  app.mediaControls.change();
+  app.finishWrite({ message: 'Storage failed' });
+  assert.equal(app.mediaControls.checked, true);
+  assert.equal(app.status.textContent, 'Could not save the setting.');
+  app.changeSetting('fixMediaControls', false);
+  assert.equal(app.mediaControls.checked, false);
+  app.changeSetting('fixMediaControls', undefined);
+  assert.equal(app.mediaControls.checked, true);
 });

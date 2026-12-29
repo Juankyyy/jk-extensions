@@ -52,6 +52,7 @@ Open JK Volume from the browser's extensions menu. It requires APIs available in
 
 - Open YouTube channels on the **Videos** tab by default.
 - Visit **Home** manually or turn off the redirect in Settings.
+- In development: keep desktop YouTube previews from interfering with the main video's Play and Pause controls. This setting is on by default and takes effect when you reload YouTube tabs.
 
 [Download JK YouTube ZIP][youtube-download]
 

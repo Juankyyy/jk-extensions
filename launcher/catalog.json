@@ -46,12 +46,14 @@
     "releaseName": "youtube-tweaks",
     "version": "0.1.3",
     "features": [
-      "Open channels on the Videos tab by default. You can return to Home or turn the feature off in Settings."
+      "Open channels on the Videos tab by default. You can return to Home or turn the feature off in Settings.",
+      "In development: keep video previews from interfering with Play and Pause on desktop YouTube."
     ],
     "es": {
       "description": "Mejoras ligeras para YouTube.",
       "features": [
-        "Abre los canales en la pestaña Vídeos de forma predeterminada. Puedes volver a Inicio o desactivar la función en Ajustes."
+        "Abre los canales en la pestaña Vídeos de forma predeterminada. Puedes volver a Inicio o desactivar la función en Ajustes.",
+        "En desarrollo: evita que las vistas previas interfieran con los controles de reproducción y pausa en YouTube de escritorio."
       ]
     },
     "downloadUrl": "https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/youtube-tweaks-0.1.3-chrome.zip"

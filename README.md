@@ -63,7 +63,7 @@ Open JK Volume from the browser's extensions menu. It requires APIs available in
 - Switch to the Markdown source or refresh manually. By default, the visible preview updates automatically when the file changes; this can be turned off in Settings.
 - Navigate headings from **Contents** alongside the preview, or above it in narrow windows.
 - Resume reading when you reopen a file. Preview and source positions are saved locally; links to headings take priority.
-- Open **Settings** in the toolbar to change the theme, language, auto-refresh, or reading position without leaving the current tab.
+- Open **Settings** in the toolbar to change the theme, hide the contents list, turn off syntax highlighting, or adjust language, auto-refresh, and reading position without leaving the current tab.
 
 In development: load `extensions/markdown/` unpacked to try it.
 

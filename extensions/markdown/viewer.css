@@ -309,7 +309,7 @@ body.jk-markdown {
   .jk-reader-toolbar .jk-toolbar-inner,
   .jk-reader { max-width: 1344px; }
 
-  .jk-reader-layout {
+  .jk-reader-layout:has(> .jk-contents:not([hidden])) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
     align-items: start;
@@ -317,6 +317,12 @@ body.jk-markdown {
   }
 
   .jk-reader-layout > .jk-document { grid-area: 1 / 1; }
+
+  .jk-reader-layout:not(:has(> .jk-contents:not([hidden]))) > .markdown-body {
+    box-sizing: border-box;
+    max-width: 1080px;
+    margin-inline: auto;
+  }
 
   .jk-reader-layout > .jk-contents {
     grid-area: 1 / 2;

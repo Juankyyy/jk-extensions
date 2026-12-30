@@ -29,6 +29,10 @@ async function openViewer(href, storage, { limit = 2000, loadingImage = false } 
   let onStorageChange;
   let scrollLimit = limit;
   let headingOffset = 900;
+  const previewClasses = new Set();
+  const sourceClasses = new Set();
+  let highlightCount = 0;
+  let sourceHighlightCount = 0;
   const window = eventTarget({
     scrollX: 0,
     scrollY: 0,
@@ -60,6 +64,18 @@ async function openViewer(href, storage, { limit = 2000, loadingImage = false } 
     get scrollingElement() { return { scrollTop: window.scrollY }; },
   });
   const preview = document.getElementById("preview");
+  preview.classList = {
+    toggle(name, enabled) {
+      if (enabled) previewClasses.add(name);
+      else previewClasses.delete(name);
+    },
+  };
+  document.getElementById("source").classList = {
+    toggle(name, enabled) {
+      if (enabled) sourceClasses.add(name);
+      else sourceClasses.delete(name);
+    },
+  };
   const heading = { parentElement: preview, scrollIntoView: () => window.scrollTo(0, headingOffset) };
   const image = { complete: !loadingImage };
   preview.contains = (target) => target === heading;
@@ -69,6 +85,8 @@ async function openViewer(href, storage, { limit = 2000, loadingImage = false } 
     markdownAnchorPrefix: "user-content-",
     mountMarkdownSettings: () => ({ text() {} }),
     renderMarkdown: () => ({}),
+    highlightMarkdownCode: () => { highlightCount++; },
+    highlightMarkdownSource: () => { sourceHighlightCount++; },
     ResizeObserver: class { observe() {} },
     watchMarkdown: (onUpdate) => { update = onUpdate; },
     setTimeout: (callback) => {
@@ -93,7 +111,13 @@ async function openViewer(href, storage, { limit = 2000, loadingImage = false } 
     },
   });
   return {
-    writes, history, window, document, timerCallbacks, update,
+    writes, history, window, document, timerCallbacks, update, previewClasses, sourceClasses,
+    get highlightCount() { return highlightCount; },
+    get sourceHighlightCount() { return sourceHighlightCount; },
+    setAppearance(key, value) {
+      storage[key] = value;
+      onStorageChange({ [key]: { newValue: value } }, "local");
+    },
     setRememberPosition(value) {
       storage.rememberReadingPosition = value;
       onStorageChange({ rememberReadingPosition: { newValue: value } }, "local");
@@ -112,6 +136,46 @@ async function openViewer(href, storage, { limit = 2000, loadingImage = false } 
     },
   };
 }
+
+test("appearance settings apply on open, across view changes, and after auto-refresh", async () => {
+  const storage = { showContents: false, syntaxHighlighting: false };
+  const href = "file:///docs/Guide.md#install";
+  const guide = await openViewer(href, storage);
+  const contents = guide.document.getElementById("contents");
+  assert.equal(contents.hidden, true);
+  assert.equal(guide.window.scrollY, 900);
+  assert.equal(guide.highlightCount, 0);
+  assert.equal(guide.previewClasses.has("jk-plain-code"), true);
+
+  guide.toggle();
+  assert.equal(guide.sourceHighlightCount, 0);
+  guide.setAppearance("showContents", true);
+  guide.setAppearance("syntaxHighlighting", true);
+  assert.equal(guide.sourceHighlightCount, 1);
+  assert.equal(contents.hidden, true);
+  guide.toggle();
+  assert.equal(contents.hidden, false);
+  assert.equal(guide.window.scrollY, 900);
+  assert.equal(guide.highlightCount, 1);
+  assert.equal(guide.previewClasses.has("jk-plain-code"), false);
+
+  guide.setAppearance("syntaxHighlighting", false);
+  assert.equal(guide.previewClasses.has("jk-plain-code"), true);
+  assert.equal(guide.sourceClasses.has("jk-plain-code"), true);
+  guide.update("Updated preview");
+  assert.equal(guide.highlightCount, 1);
+  guide.setAppearance("syntaxHighlighting", true);
+  assert.equal(guide.highlightCount, 2);
+  guide.setAppearance("syntaxHighlighting", false);
+  guide.setAppearance("syntaxHighlighting", true);
+  assert.equal(guide.highlightCount, 2);
+  assert.equal(guide.sourceHighlightCount, 1);
+  guide.toggle();
+  assert.equal(guide.sourceHighlightCount, 2);
+  assert.equal(guide.sourceClasses.has("jk-plain-code"), false);
+  guide.update("Updated source");
+  assert.equal(guide.sourceHighlightCount, 3);
+});
 
 test("reading positions are debounced and persisted independently by file and view", async () => {
   const storage = {};

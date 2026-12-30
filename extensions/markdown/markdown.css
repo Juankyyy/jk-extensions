@@ -99,8 +99,11 @@
 .markdown-body .markdown-alert-warning { --alert: light-dark(#9a6700, #d29922); }
 .markdown-body .markdown-alert-caution { --alert: light-dark(#cf222e, #f85149); }
 
-.markdown-body .token:is(.comment, .prolog, .doctype) { color: var(--muted); }
-.markdown-body .token:is(.keyword, .tag, .deleted) { color: light-dark(#cf222e, #ff7b72); }
-.markdown-body .token:is(.string, .attr-value, .inserted) { color: light-dark(#0a3069, #a5d6ff); }
-.markdown-body .token:is(.function, .property, .class-name) { color: light-dark(#8250df, #d2a8ff); }
-.markdown-body .token:is(.number, .boolean, .constant, .attr-name) { color: light-dark(#0550ae, #79c0ff); }
+.jk-document:not(.jk-plain-code) .token:is(.comment, .prolog, .doctype) { color: var(--muted); }
+.jk-document:not(.jk-plain-code) .token:is(.keyword, .tag, .deleted) { color: light-dark(#cf222e, #ff7b72); }
+.jk-document:not(.jk-plain-code) .token:is(.string, .attr-value, .inserted) { color: light-dark(#0a3069, #a5d6ff); }
+.jk-document:not(.jk-plain-code) .token:is(.function, .property, .class-name) { color: light-dark(#8250df, #d2a8ff); }
+.jk-document:not(.jk-plain-code) .token:is(.number, .boolean, .constant, .attr-name) { color: light-dark(#0550ae, #79c0ff); }
+
+.jk-source:not(.jk-plain-code) .token:is(.title, .bold, .italic) { color: light-dark(#8250df, #d2a8ff); }
+.jk-source:not(.jk-plain-code) .token:is(.url, .code, .code-snippet) { color: light-dark(#0969da, #79c0ff); }

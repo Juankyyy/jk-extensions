@@ -19,6 +19,22 @@ function mountMarkdownSettings() {
           </select>
         </div>
         <p id="theme-status" class="jk-setting-status" role="status" hidden></p>
+        <label class="jk-setting-row jk-setting-toggle">
+          <span>
+            <span id="show-contents-label" data-message="Show table of contents">Show table of contents</span>
+            <small id="show-contents-description" data-message="Show a navigable list of headings in the preview.">Show a navigable list of headings in the preview.</small>
+          </span>
+          <input id="show-contents" type="checkbox" aria-labelledby="show-contents-label" aria-describedby="show-contents-description show-contents-status" checked disabled>
+        </label>
+        <p id="show-contents-status" class="jk-setting-status" role="status" hidden></p>
+        <label class="jk-setting-row jk-setting-toggle">
+          <span>
+            <span id="syntax-highlighting-label" data-message="Syntax highlighting">Syntax highlighting</span>
+            <small id="syntax-highlighting-description" data-message="Color Markdown source and code blocks in supported languages.">Color Markdown source and code blocks in supported languages.</small>
+          </span>
+          <input id="syntax-highlighting" type="checkbox" aria-labelledby="syntax-highlighting-label" aria-describedby="syntax-highlighting-description syntax-highlighting-status" checked disabled>
+        </label>
+        <p id="syntax-highlighting-status" class="jk-setting-status" role="status" hidden></p>
       </section>
       <section class="jk-settings-group" aria-labelledby="settings-reading">
         <h2 id="settings-reading" data-message="Reading">Reading</h2>
@@ -62,6 +78,10 @@ function mountMarkdownSettings() {
   const language = startLanguage(markdownSpanish);
   bindMarkdownSetting(language, "theme", "theme", "system",
     "Could not load the theme.", "Could not save the theme.");
+  bindMarkdownSetting(language, "show-contents", "showContents", true,
+    "Could not load the table of contents setting.", "Could not save the table of contents setting.");
+  bindMarkdownSetting(language, "syntax-highlighting", "syntaxHighlighting", true,
+    "Could not load the syntax highlighting setting.", "Could not save the syntax highlighting setting.");
   bindMarkdownSetting(language, "auto-refresh", "autoRefresh", true,
     "Could not load the auto-refresh setting.", "Could not save the auto-refresh setting.");
   bindMarkdownSetting(language, "remember-reading-position", "rememberReadingPosition", true,

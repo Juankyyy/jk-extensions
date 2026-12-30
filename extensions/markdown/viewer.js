@@ -12,8 +12,10 @@ async function startMarkdownViewer(fileUrl) {
   documentUrl.hash = "";
   const previewPositionKey = `readingPosition:preview:${documentUrl.href}`;
   const sourcePositionKey = `readingPosition:source:${documentUrl.href}`;
-  const savedPositions = chrome.storage.local.get({
+  const savedSettings = chrome.storage.local.get({
     rememberReadingPosition: true,
+    showContents: true,
+    syntaxHighlighting: true,
     [previewPositionKey]: null,
     [sourcePositionKey]: null,
   }).catch(() => ({ rememberReadingPosition: false }));
@@ -81,6 +83,11 @@ async function startMarkdownViewer(fileUrl) {
   let pendingPreviewRestore;
   let lastScrollY;
   let rememberPosition;
+  let showContents;
+  let syntaxHighlighting;
+  let previewHighlighted = false;
+  let previewReady = false;
+  let sourceHighlighted = false;
   let saveTimer;
   let pendingPositions = {};
   const readingPositions = {};
@@ -93,9 +100,33 @@ async function startMarkdownViewer(fileUrl) {
   function changeView(source) {
     raw.hidden = !source;
     preview.hidden = source;
-    contents.hidden = source;
+    updateContentsVisibility();
+    updateSourceHighlighting();
     language.text(toggle, source ? "Preview" : "Source");
+  }
+
+  function updateContentsVisibility() {
+    contents.hidden = preview.hidden || showContents === false;
     scheduleCurrentSection();
+  }
+
+  function updateCodeHighlighting() {
+    preview.classList.toggle("jk-plain-code", syntaxHighlighting === false);
+    if (previewReady && syntaxHighlighting !== false && !previewHighlighted) {
+      highlightMarkdownCode(preview);
+      previewHighlighted = true;
+    }
+  }
+
+  function updateSourceHighlighting() {
+    raw.classList.toggle("jk-plain-code", syntaxHighlighting === false);
+    if (raw.hidden || syntaxHighlighting === false || sourceHighlighted) return;
+    sourceHighlighted = true;
+    try {
+      highlightMarkdownSource(raw, text);
+    } catch {
+      // Keep the plain source available if tokenization fails.
+    }
   }
 
   function readingPositionKey() {
@@ -230,8 +261,13 @@ async function startMarkdownViewer(fileUrl) {
 
   function renderDocument() {
     raw.textContent = text;
+    sourceHighlighted = false;
+    previewReady = false;
+    previewHighlighted = false;
     try {
       preview.replaceChildren(renderMarkdown(text, fileUrl, language));
+      previewReady = true;
+      updateCodeHighlighting();
       updateContents();
       toggle.disabled = false;
       if (status.dataset.message === renderError) {
@@ -240,6 +276,7 @@ async function startMarkdownViewer(fileUrl) {
       }
       changeView(sourceSelected);
     } catch {
+      previewReady = false;
       preview.replaceChildren();
       toggle.disabled = true;
       notify(renderError);
@@ -284,6 +321,15 @@ async function startMarkdownViewer(fileUrl) {
 
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
+    if (changes.showContents) {
+      showContents = changes.showContents.newValue !== false;
+      if (previewReady) updateContentsVisibility();
+    }
+    if (changes.syntaxHighlighting) {
+      syntaxHighlighting = changes.syntaxHighlighting.newValue !== false;
+      updateCodeHighlighting();
+      updateSourceHighlighting();
+    }
     if (changes.rememberReadingPosition) {
       rememberPosition = changes.rememberReadingPosition.newValue !== false;
       if (!rememberPosition) {
@@ -303,8 +349,10 @@ async function startMarkdownViewer(fileUrl) {
   fileLabel.title = shortPath;
   document.title = shortPath;
 
-  const saved = await savedPositions;
+  const saved = await savedSettings;
   rememberPosition ??= saved.rememberReadingPosition !== false;
+  showContents ??= saved.showContents !== false;
+  syntaxHighlighting ??= saved.syntaxHighlighting !== false;
   if (rememberPosition) {
     for (const key of [previewPositionKey, sourcePositionKey]) {
       const offset = saved[key];

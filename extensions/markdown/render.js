@@ -96,15 +96,37 @@ function renderMarkdown(source, fileUrl, language) {
   }
 
   addMarkdownHeadingAnchors(content);
+  return content;
+}
 
+function highlightMarkdownCode(content) {
   for (const code of content.querySelectorAll("pre > code[class]")) {
     const name = code.className.slice("language-".length).toLowerCase();
     if (Object.hasOwn(Prism.languages, name) && typeof Prism.languages[name] === "object") {
       Prism.highlightElement(code);
     }
   }
+}
 
-  return content;
+function highlightMarkdownSource(source, text) {
+  function appendTokens(parent, tokens) {
+    for (const token of tokens) {
+      if (typeof token === "string") {
+        parent.append(token);
+        continue;
+      }
+      const span = document.createElement("span");
+      span.className = ["token", token.type, token.alias].flat().filter(Boolean).join(" ");
+      if (typeof token.content === "string") span.textContent = token.content;
+      else appendTokens(span, token.content);
+      parent.append(span);
+    }
+  }
+
+  // Build from tokens so the source stays literal, including non-breaking spaces.
+  const content = document.createDocumentFragment();
+  appendTokens(content, Prism.tokenize(text, Prism.languages.markdown));
+  source.replaceChildren(content);
 }
 
 function markdownResourceUrl(value, fileUrl, isLink) {

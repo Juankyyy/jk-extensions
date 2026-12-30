@@ -14,7 +14,7 @@ test("README download points to the prepared launcher package", () => {
 });
 
 test("catalog entries match the packaged extension versions and stable IDs", () => {
-  assert.deepEqual(catalog.map(({ releaseName }) => releaseName).sort(), ["translate", "volume", "youtube-tweaks"]);
+  assert.deepEqual(catalog.map(({ releaseName }) => releaseName).sort(), ["markdown", "translate", "volume", "youtube-tweaks"]);
   for (const entry of catalog) {
     const manifest = require(`../extensions/${entry.releaseName}/manifest.json`);
     const hash = createHash("sha256").update(Buffer.from(manifest.key, "base64")).digest();
@@ -22,8 +22,9 @@ test("catalog entries match the packaged extension versions and stable IDs", () 
       String.fromCharCode(97 + (byte >> 4), 97 + (byte & 15))).join("");
     assert.equal(entry.id, id);
     assert.equal(entry.version, manifest.version);
-    assert.equal(entry.downloadUrl,
-      `https://github.com/Juankyyy/jk-extensions/releases/download/${releaseTag}/${entry.releaseName}-${manifest.version}-chrome.zip`);
+    const downloadUrl = entry.releaseName === "markdown" ? undefined :
+      `https://github.com/Juankyyy/jk-extensions/releases/download/${releaseTag}/${entry.releaseName}-${manifest.version}-chrome.zip`;
+    assert.equal(entry.downloadUrl, downloadUrl);
     const bundledIcon = readFileSync(join(__dirname, `../launcher/icons/${entry.releaseName}.png`));
     const officialIcon = readFileSync(join(__dirname, `../extensions/${entry.releaseName}/icons/icon-48.png`));
     assert.deepEqual(bundledIcon, officialIcon);

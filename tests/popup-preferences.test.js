@@ -280,6 +280,27 @@ test("the store distinguishes available, downloaded and installed extensions", a
   assert.ok(findText(installed.get("#features-list"), entry.features[0]));
 });
 
+test("an unreleased extension is recognized locally and only enters the store once a ZIP is published", async () => {
+  const entry = require("../launcher/catalog.json").find(({ releaseName }) => releaseName === "markdown");
+  const defaults = { catalog: [entry], initialPermission: true };
+  const unpacked = await setup({
+    ...defaults, autoUpdates: false, installed: [{ id: entry.id, enabled: true, version: entry.version }]
+  });
+  assert.ok(findText(unpacked.get("#library-list"), entry.name));
+  assert.equal(findText(unpacked.get("#store-list"), entry.name), undefined);
+
+  const filename = `markdown-${entry.version}-chrome.zip`;
+  const url = `https://github.com/Juankyyy/jk-extensions/releases/download/v1.0.0/${filename}`;
+  const published = await setup({
+    ...defaults,
+    releases: [{
+      tag_name: "v1.0.0", draft: false, prerelease: false,
+      assets: [{ name: filename, state: "uploaded", browser_download_url: url }]
+    }]
+  });
+  assert.equal(findText(published.get("#store-list"), "Download ZIP").href, url);
+});
+
 test("a newer ZIP is available in the library when only the older ZIP was downloaded", async () => {
   const [entry] = require("../launcher/catalog.json");
   const filename = `${entry.releaseName}-1.0.0-chrome.zip`;

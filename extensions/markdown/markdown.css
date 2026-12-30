@@ -1,0 +1,106 @@
+.markdown-body {
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+.markdown-body :is(p, blockquote, details, dl, ol, ul, pre, table) {
+  margin: 0 0 1rem;
+}
+
+.markdown-body > :last-child, .markdown-body blockquote > :last-child { margin-bottom: 0; }
+
+.markdown-body :is(h1, h2, h3, h4, h5, h6) {
+  position: relative;
+  margin: 1.5rem 0 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.markdown-body > :first-child { margin-top: 0; }
+.markdown-body :is(h1, h2) { padding-bottom: 0.3em; border-bottom: 1px solid var(--line); }
+.markdown-body h1 { font-size: 2em; }
+.markdown-body h2 { font-size: 1.5em; }
+.markdown-body h3 { font-size: 1.25em; }
+.markdown-body h4 { font-size: 1em; }
+.markdown-body h5 { font-size: 0.875em; }
+.markdown-body h6 { color: var(--muted); font-size: 0.85em; }
+
+.markdown-body .heading-anchor {
+  position: absolute;
+  right: 100%;
+  padding-inline-end: 0.2em;
+  opacity: 0;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.markdown-body :is(h1, h2, h3, h4, h5, h6):hover .heading-anchor,
+.markdown-body .heading-anchor:focus { opacity: 1; }
+
+.markdown-body a { text-decoration: none; }
+.markdown-body a:hover { text-decoration: underline; }
+.markdown-body img { max-width: 100%; box-sizing: content-box; }
+.markdown-body img[align="left"] { margin-right: 1rem; }
+.markdown-body img[align="right"] { margin-left: 1rem; }
+
+.markdown-body ul, .markdown-body ol { padding-inline-start: 2em; }
+.markdown-body li + li { margin-top: 0.25em; }
+.markdown-body li > :is(ul, ol) { margin-bottom: 0; }
+.markdown-body .task-list-item { list-style: none; }
+.markdown-body .task-list-item input[type="checkbox"] { margin: 0 0.4em 0.25em -1.4em; vertical-align: middle; }
+
+.markdown-body blockquote {
+  padding: 0 1em;
+  border-inline-start: 0.25em solid var(--line);
+  color: var(--muted);
+}
+
+.markdown-body hr { height: 0.25em; margin: 1.5em 0; border: 0; background: var(--line); }
+.markdown-body summary { cursor: pointer; }
+.markdown-body dt { margin-top: 1em; font-style: italic; font-weight: 600; }
+.markdown-body dd { margin: 0 0 1em; padding: 0 1em; }
+
+.markdown-body table {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  overflow: auto;
+  border-collapse: collapse;
+}
+
+.markdown-body :is(th, td) { padding: 0.375rem 0.8125rem; border: 1px solid var(--line); }
+.markdown-body tr:nth-child(2n) { background: var(--row); }
+
+.markdown-body :is(code, pre, kbd) { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.markdown-body code { padding: 0.2em 0.4em; border-radius: 6px; background: var(--inline-code); font-size: 85%; }
+.markdown-body pre {
+  overflow: auto;
+  padding: 1rem;
+  border-radius: 6px;
+  background: var(--row);
+  font-size: 85%;
+  line-height: 1.45;
+  tab-size: 4;
+}
+.markdown-body pre code { padding: 0; background: transparent; font-size: inherit; }
+.markdown-body kbd {
+  padding: 0.12em 0.35em;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--row);
+  font-size: 0.75em;
+}
+
+.markdown-body .markdown-alert { padding: 0.5rem 1rem; border-color: var(--alert); color: var(--text); }
+.markdown-body .markdown-alert-title { color: var(--alert); font-weight: 600; }
+.markdown-body .markdown-alert-note { --alert: light-dark(#0969da, #4493f8); }
+.markdown-body .markdown-alert-tip { --alert: light-dark(#1a7f37, #3fb950); }
+.markdown-body .markdown-alert-important { --alert: light-dark(#8250df, #ab7df8); }
+.markdown-body .markdown-alert-warning { --alert: light-dark(#9a6700, #d29922); }
+.markdown-body .markdown-alert-caution { --alert: light-dark(#cf222e, #f85149); }
+
+.markdown-body .token:is(.comment, .prolog, .doctype) { color: var(--muted); }
+.markdown-body .token:is(.keyword, .tag, .deleted) { color: light-dark(#cf222e, #ff7b72); }
+.markdown-body .token:is(.string, .attr-value, .inserted) { color: light-dark(#0a3069, #a5d6ff); }
+.markdown-body .token:is(.function, .property, .class-name) { color: light-dark(#8250df, #d2a8ff); }
+.markdown-body .token:is(.number, .boolean, .constant, .attr-name) { color: light-dark(#0550ae, #79c0ff); }

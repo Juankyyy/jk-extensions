@@ -7,11 +7,11 @@
 <p align="center">
   <img src="https://shieldcn.dev/badge/platform-Chromium.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;color=3f3f46" alt="Platform: Chromium">
   <img src="https://shieldcn.dev/badge/manifest-V3.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;color=3f3f46" alt="Manifest V3">
-  <a href="#-extensions"><img src="https://shieldcn.dev/badge/extensions-3.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;color=3f3f46" alt="Extensions: 3"></a>
+  <a href="#-extensions"><img src="https://shieldcn.dev/badge/extensions-4.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;color=3f3f46" alt="Extensions: 4"></a>
   <a href="LICENSE"><img src="https://shieldcn.dev/badge/license-GPL%203.0.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;logo=lu:Scale&amp;logoColor=A1A1AA&amp;color=3f3f46" alt="License: GPL-3.0"></a>
 </p>
 
-Translate text from a popup, adjust the volume of individual tabs, or open YouTube channels directly on their Videos tab. Each extension works on its own. **JK Launcher** is the recommended way to browse the catalog and manage the extensions you install.
+Translate text from a popup, adjust the volume of individual tabs, open YouTube channels directly on their Videos tab, or preview a local README. Each extension works on its own. **JK Launcher** is the recommended way to browse the catalog and manage the extensions you install.
 
 **[Download JK Launcher][launcher-download]** · [Browse individual extensions](#-extensions) · [GitHub Releases][releases]
 
@@ -56,6 +56,14 @@ Open JK Volume from the browser's extensions menu. It requires APIs available in
 
 [Download JK YouTube ZIP][youtube-download]
 
+### <img src="extensions/markdown/icons/icon-32.png" alt="" width="32" height="32" align="absmiddle"> JK Markdown
+
+- Preview local `.md` and `.markdown` files in GitHub-style light and dark themes, with tables, task lists, alerts, emoji, supported HTML and highlighted code.
+- Enable **Allow access to file URLs** once. Open a Markdown file with the browser's **Open File** command (`Ctrl+O`, or `⌘O` on Mac), or drop it onto the JK Markdown start page. Relative images and links work automatically.
+- Switch to the Markdown source or refresh the original file after editing.
+
+In development: load `extensions/markdown/` unpacked to try it.
+
 ## ✨ JK Launcher
 
 - **Home** summarizes how many catalog extensions are available, installed, active, or disabled.
@@ -87,8 +95,7 @@ The launcher and extensions default to English. Set **Settings → Language → 
 | `spec.md` | Project scope, architecture and release workflow (Spanish) |
 
 The launcher and extensions use Manifest V3, native HTML, CSS and JavaScript.
-No build step or dependencies are required. Load `launcher/`,
-`extensions/translate/`, `extensions/volume/`, or `extensions/youtube-tweaks/` and reload the extension
+No build step or dependency installation is required. Load `launcher/` or an individual folder under `extensions/` and reload the extension
 after changing its files.
 
 Run the automated checks with `node --test tests/*.test.js`. JK Volume's

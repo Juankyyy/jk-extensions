@@ -97,19 +97,23 @@ function validateCatalog(data) {
         typeof entry.id !== "string" || !/^[a-p]{32}$/.test(entry.id) ||
         typeof entry.releaseName !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.releaseName) ||
         entry.releaseName === "launcher" || releaseNames.has(entry.releaseName) ||
-        typeof entry.downloadUrl !== "string" ||
+        (entry.downloadUrl !== undefined && typeof entry.downloadUrl !== "string") ||
         (entry.version !== undefined && (typeof entry.version !== "string" || !entry.version.trim()))) {
       throw new Error("The catalog contains an invalid entry.");
     }
-    const url = new URL(entry.downloadUrl);
-    if (url.protocol !== "https:" || url.hostname !== "github.com" ||
-        url.username || url.password || ids.has(entry.id) || urls.has(url.href)) {
-      throw new Error("The catalog contains an invalid or duplicate URL or identifier.");
+    if (ids.has(entry.id)) throw new Error("The catalog contains a duplicate identifier.");
+    if (entry.downloadUrl !== undefined) {
+      const url = new URL(entry.downloadUrl);
+      if (url.protocol !== "https:" || url.hostname !== "github.com" ||
+          url.username || url.password || urls.has(url.href)) {
+        throw new Error("The catalog contains an invalid or duplicate URL.");
+      }
+      urls.add(url.href);
+      entry = { ...entry, downloadUrl: url.href };
     }
     ids.add(entry.id);
     releaseNames.add(entry.releaseName);
-    urls.add(url.href);
-    return { ...entry, downloadUrl: url.href };
+    return entry;
   });
 }
 
@@ -174,7 +178,9 @@ async function refreshDownloads() {
     granted = await chrome.permissions.contains({ permissions: ["downloads"] });
     const results = granted ? await Promise.all(entries.map(async (entry) => {
       const latest = updates.get(entry.releaseName);
-      const urls = new Set([...(latest?.state === "ok" ? [latest.downloadUrl] : []), entry.downloadUrl]);
+      const urls = new Set();
+      if (latest?.state === "ok") urls.add(latest.downloadUrl);
+      if (entry.downloadUrl) urls.add(entry.downloadUrl);
       const matches = await Promise.all(Array.from(urls, async (url) => {
         const matchesForUrl = await chrome.downloads.search({ url, state: "complete", orderBy: ["-startTime"] });
         const item = matchesForUrl.find((download) => download.exists);
@@ -453,10 +459,12 @@ function render() {
     : "Downloads have not been checked. Review Settings → Permissions."), "muted"));
 
   const store = document.querySelector("#store-list");
+  const storeEntries = sortedEntries.filter((entry) =>
+    entry.downloadUrl || updates.get(entry.releaseName)?.state === "ok");
   store.replaceChildren();
   if (!catalogLoaded) emptyList(store, t("Could not load the catalog."));
-  else if (!entries.length) emptyList(store, t("No extensions are available yet."));
-  else sortedEntries.forEach((entry) => store.append(makeCard(entry, true)));
+  else if (!storeEntries.length) emptyList(store, t("No extensions are available yet."));
+  else storeEntries.forEach((entry) => store.append(makeCard(entry, true)));
   downloadsButton.textContent = t(hasDownloads === null ? "Check permission"
     : hasDownloads ? "Disable download tracking" : "Enable download tracking");
   const downloadsStatus = document.querySelector("#downloads-status");

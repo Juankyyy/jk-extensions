@@ -62,6 +62,7 @@ Open JK Volume from the browser's extensions menu. It requires APIs available in
 - Enable **Allow access to file URLs** once. Open a Markdown file with the browser's **Open File** command (`Ctrl+O`, or `⌘O` on Mac), or drop it onto the JK Markdown start page. Relative images and links work automatically.
 - Switch to the Markdown source or refresh manually. By default, the visible preview updates automatically when the file changes; this can be turned off in Settings.
 - Navigate headings from **Contents** alongside the preview, or above it in narrow windows.
+- Resume reading when you reopen a file. Preview and source positions are saved locally; links to headings take priority. Turn this off in **Settings → Remember reading position**.
 
 In development: load `extensions/markdown/` unpacked to try it.
 

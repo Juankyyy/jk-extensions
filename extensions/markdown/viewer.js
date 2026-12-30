@@ -1,10 +1,22 @@
 "use strict";
 
-function startMarkdownViewer(fileUrl) {
+async function startMarkdownViewer(fileUrl) {
   const original = document.body.firstElementChild;
   if (!/\.(?:md|markdown)$/i.test(fileUrl.pathname) ||
       !/^text\/(?:plain|(?:x-)?markdown)$/.test(document.contentType) ||
       original?.tagName !== "PRE" || document.body.childElementCount !== 1) return;
+
+  history.scrollRestoration = "manual";
+  const documentUrl = new URL(fileUrl);
+  documentUrl.search = "";
+  documentUrl.hash = "";
+  const previewPositionKey = `readingPosition:preview:${documentUrl.href}`;
+  const sourcePositionKey = `readingPosition:source:${documentUrl.href}`;
+  const savedPositions = chrome.storage.local.get({
+    rememberReadingPosition: true,
+    [previewPositionKey]: null,
+    [sourcePositionKey]: null,
+  }).catch(() => ({ rememberReadingPosition: false }));
 
   let text = original.textContent.replace(/\r\n?/g, "\n");
   const [folder, name] = fileUrl.pathname.split("/").slice(-2).map((segment) => {
@@ -24,7 +36,7 @@ function startMarkdownViewer(fileUrl) {
         <span id="file-name"></span>
         <div class="jk-controls">
           <button id="refresh" type="button" data-message="Refresh">Refresh</button>
-          <button id="toggle-view" type="button" data-message="Source">Source</button>
+          <button id="toggle-view" type="button" data-message="Source" disabled>Source</button>
           <label class="jk-theme">
             <span data-message="Theme">Theme</span>
             <select id="theme">
@@ -68,19 +80,83 @@ function startMarkdownViewer(fileUrl) {
   let currentLink;
   let anchorPosition;
   let contentsFrame = 0;
+  let followPreviewAnchor = true;
+  let pendingPreviewRestore;
+  let lastScrollY;
+  let rememberPosition;
+  let saveTimer;
+  let pendingPositions = {};
+  const readingPositions = {};
 
   function notify(message) {
     language.text(status, message);
     status.hidden = false;
   }
 
-  function changeView(source, followAnchor = true) {
+  function changeView(source) {
     raw.hidden = !source;
     preview.hidden = source;
     contents.hidden = source;
     language.text(toggle, source ? "Preview" : "Source");
-    if (!source && followAnchor) scrollToAnchor();
     scheduleCurrentSection();
+  }
+
+  function readingPositionKey() {
+    return raw.hidden ? previewPositionKey : sourcePositionKey;
+  }
+
+  function rememberReadingPosition() {
+    const { scrollY } = window;
+    if (pendingPreviewRestore || scrollY === lastScrollY) return;
+    lastScrollY = scrollY;
+    const key = readingPositionKey();
+    readingPositions[key] = scrollY;
+    if (!rememberPosition) return;
+    pendingPositions[key] = scrollY;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveReadingPositions, 500);
+  }
+
+  function saveReadingPositions() {
+    clearTimeout(saveTimer);
+    if (!Object.keys(pendingPositions).length) return;
+    const positions = pendingPositions;
+    pendingPositions = {};
+    chrome.storage.local.set(positions).catch(() => {});
+  }
+
+  function finishReading() {
+    rememberReadingPosition();
+    saveReadingPositions();
+  }
+
+  function restoreReadingPosition() {
+    const key = readingPositionKey();
+    let anchored = false;
+    if (key === previewPositionKey && followPreviewAnchor) {
+      followPreviewAnchor = false;
+      anchored = scrollToAnchor() === true;
+    }
+    const offset = readingPositions[key] ?? 0;
+    if (!anchored) window.scrollTo(0, offset);
+    lastScrollY = window.scrollY;
+    if (anchored) readingPositions[key] = lastScrollY;
+    // An image without reserved space can make the initial layout too short.
+    if (key === previewPositionKey && (anchored || lastScrollY < offset) &&
+        Array.from(preview.querySelectorAll("img")).some((image) => !image.complete)) {
+      pendingPreviewRestore = anchored ? "anchor" : "position";
+    }
+  }
+
+  function cancelPreviewRestore() {
+    pendingPreviewRestore = undefined;
+  }
+
+  function retryPreviewRestore() {
+    if (!pendingPreviewRestore) return;
+    followPreviewAnchor = pendingPreviewRestore === "anchor";
+    cancelPreviewRestore();
+    restoreReadingPosition();
   }
 
   function updateContents() {
@@ -155,7 +231,7 @@ function startMarkdownViewer(fileUrl) {
     return true;
   }
 
-  function renderDocument(followAnchor = true) {
+  function renderDocument() {
     raw.textContent = text;
     try {
       preview.replaceChildren(renderMarkdown(text, fileUrl, language));
@@ -165,7 +241,7 @@ function startMarkdownViewer(fileUrl) {
         language.text(status, "");
         status.hidden = true;
       }
-      changeView(sourceSelected, followAnchor);
+      changeView(sourceSelected);
     } catch {
       preview.replaceChildren();
       toggle.disabled = true;
@@ -198,6 +274,7 @@ function startMarkdownViewer(fileUrl) {
       headingTop: entry.heading.getBoundingClientRect().top,
     } : undefined;
     scheduleCurrentSection();
+    return true;
   }
 
   function applyTheme(value) {
@@ -218,39 +295,91 @@ function startMarkdownViewer(fileUrl) {
     }
   });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && changes.theme) applyTheme(changes.theme.newValue);
+    if (area !== "local") return;
+    if (changes.theme) applyTheme(changes.theme.newValue);
+    if (changes.rememberReadingPosition) {
+      rememberPosition = changes.rememberReadingPosition.newValue !== false;
+      if (!rememberPosition) {
+        clearTimeout(saveTimer);
+        pendingPositions = {};
+        if (pendingPreviewRestore === "position") {
+          cancelPreviewRestore();
+          lastScrollY = window.scrollY;
+          readingPositions[previewPositionKey] = lastScrollY;
+        }
+      }
+    }
   });
 
   refresh.addEventListener("click", () => location.reload());
+  fileLabel.textContent = shortPath;
+  fileLabel.title = shortPath;
+  document.title = shortPath;
+
+  const saved = await savedPositions;
+  rememberPosition ??= saved.rememberReadingPosition !== false;
+  if (rememberPosition) {
+    for (const key of [previewPositionKey, sourcePositionKey]) {
+      const offset = saved[key];
+      if (Number.isFinite(offset) && offset >= 0) readingPositions[key] = offset;
+    }
+  }
+  renderDocument();
+  restoreReadingPosition();
+
   toggle.addEventListener("click", () => {
+    cancelPreviewRestore();
+    rememberReadingPosition();
     sourceSelected = !sourceSelected;
     changeView(sourceSelected);
+    restoreReadingPosition();
   });
-  window.addEventListener("hashchange", scrollToAnchor);
+  window.addEventListener("hashchange", () => {
+    cancelPreviewRestore();
+    if (preview.hidden) followPreviewAnchor = true;
+    else if (scrollToAnchor()) rememberReadingPosition();
+  });
   window.addEventListener("scroll", scheduleCurrentSection, { passive: true });
+  window.addEventListener("scroll", rememberReadingPosition, { passive: true });
+  window.addEventListener("pagehide", finishReading);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) finishReading();
+  });
+  window.addEventListener("wheel", cancelPreviewRestore, { passive: true });
+  window.addEventListener("pointerdown", cancelPreviewRestore, { passive: true });
+  window.addEventListener("keydown", cancelPreviewRestore);
   window.addEventListener("resize", scheduleCurrentSection);
+  preview.addEventListener("load", retryPreviewRestore, true);
+  preview.addEventListener("error", retryPreviewRestore, true);
   preview.addEventListener("toggle", scheduleCurrentSection, true);
   new ResizeObserver(scheduleCurrentSection).observe(preview);
   function followSameAnchor(event) {
     const link = event.target.closest("a[href^='#']");
     if (link && link.hash === location.hash && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+      cancelPreviewRestore();
       scrollToAnchor();
     }
   }
   preview.addEventListener("click", followSameAnchor);
   contentsList.addEventListener("click", followSameAnchor);
 
-  fileLabel.textContent = shortPath;
-  fileLabel.title = shortPath;
-  document.title = shortPath;
-  renderDocument();
   watchMarkdown((source) => {
     const nextText = source.replace(/\r\n?/g, "\n");
     if (nextText === text) return;
+    rememberReadingPosition();
     const { scrollX, scrollY } = window;
+    const wasSource = preview.hidden;
     text = nextText;
-    renderDocument(false);
-    window.scrollTo(scrollX, scrollY);
+    renderDocument();
+    if (wasSource !== preview.hidden) {
+      cancelPreviewRestore();
+      restoreReadingPosition();
+    } else if (pendingPreviewRestore) {
+      retryPreviewRestore();
+    } else {
+      window.scrollTo(scrollX, scrollY);
+      rememberReadingPosition();
+    }
   }, (failed) => { refreshStatus.hidden = !failed; });
 }
 

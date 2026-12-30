@@ -67,6 +67,7 @@
     "features": [
       "Open or drop a Markdown file and switch between the preview and source. Changes appear automatically while the tab is visible.",
       "Jump to headings using the contents list alongside the preview.",
+      "Resume reading where you left off when reopening a file.",
       "Check GitHub-style tables, task lists, alerts, emoji, HTML, and highlighted code in light and dark themes.",
       "Enable local file access to preview a README with its relative images and links before committing."
     ],
@@ -75,6 +76,7 @@
       "features": [
         "Abre o arrastra un archivo Markdown y cambia entre la vista previa y el código fuente. Los cambios aparecen automáticamente mientras la pestaña está visible.",
         "Salta a los encabezados desde el índice junto a la vista previa.",
+        "Retoma la lectura donde la dejaste al volver a abrir un archivo.",
         "Revisa tablas, listas de tareas, alertas, emojis, HTML y código resaltado en los temas claro y oscuro.",
         "Activa el acceso a archivos locales para revisar un README con sus imágenes y enlaces relativos antes de hacer commit."
       ]

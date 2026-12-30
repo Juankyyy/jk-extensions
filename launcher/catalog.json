@@ -65,14 +65,14 @@
     "releaseName": "markdown",
     "version": "0.1.0",
     "features": [
-      "Open or drop a Markdown file. Switch between the preview and the original text.",
+      "Open or drop a Markdown file and switch between the preview and source. Changes appear automatically while the tab is visible.",
       "Check GitHub-style tables, task lists, alerts, emoji, HTML, and highlighted code in light and dark themes.",
       "Enable local file access to preview a README with its relative images and links before committing."
     ],
     "es": {
       "description": "Previsualiza archivos Markdown locales con el formato de GitHub.",
       "features": [
-        "Abre o arrastra un archivo Markdown. Cambia entre la vista previa y el código fuente.",
+        "Abre o arrastra un archivo Markdown y cambia entre la vista previa y el código fuente. Los cambios aparecen automáticamente mientras la pestaña está visible.",
         "Revisa tablas, listas de tareas, alertas, emojis, HTML y código resaltado en los temas claro y oscuro.",
         "Activa el acceso a archivos locales para revisar un README con sus imágenes y enlaces relativos antes de hacer commit."
       ]

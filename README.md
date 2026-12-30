@@ -60,7 +60,7 @@ Open JK Volume from the browser's extensions menu. It requires APIs available in
 
 - Preview local `.md` and `.markdown` files in GitHub-style light and dark themes, with tables, task lists, alerts, emoji, supported HTML and highlighted code.
 - Enable **Allow access to file URLs** once. Open a Markdown file with the browser's **Open File** command (`Ctrl+O`, or `⌘O` on Mac), or drop it onto the JK Markdown start page. Relative images and links work automatically.
-- Switch to the Markdown source or refresh the original file after editing.
+- Switch to the Markdown source or refresh manually. By default, the visible preview updates automatically when the file changes; this can be turned off in Settings.
 
 In development: load `extensions/markdown/` unpacked to try it.
 

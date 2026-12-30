@@ -6,7 +6,7 @@ function startMarkdownViewer(fileUrl) {
       !/^text\/(?:plain|(?:x-)?markdown)$/.test(document.contentType) ||
       original?.tagName !== "PRE" || document.body.childElementCount !== 1) return;
 
-  const text = original.textContent;
+  let text = original.textContent.replace(/\r\n?/g, "\n");
   const [folder, name] = fileUrl.pathname.split("/").slice(-2).map((segment) => {
     try {
       return decodeURIComponent(segment);
@@ -38,6 +38,7 @@ function startMarkdownViewer(fileUrl) {
     </header>
     <main class="jk-main">
       <p id="viewer-status" class="jk-status" role="status" hidden></p>
+      <p id="refresh-status" class="jk-status" role="status" data-message="Could not read the file. Auto-refresh will retry." hidden>Could not read the file. Auto-refresh will retry.</p>
       <article id="preview" class="markdown-body jk-document" hidden></article>
       <pre id="source" class="jk-source jk-document" hidden></pre>
     </main>`;
@@ -47,20 +48,41 @@ function startMarkdownViewer(fileUrl) {
   const refresh = document.getElementById("refresh");
   const toggle = document.getElementById("toggle-view");
   const status = document.getElementById("viewer-status");
+  const refreshStatus = document.getElementById("refresh-status");
   const preview = document.getElementById("preview");
   const raw = document.getElementById("source");
   const theme = document.getElementById("theme");
+  const renderError = "Could not render the preview. The source is still available.";
+  let sourceSelected = false;
 
   function notify(message) {
     language.text(status, message);
     status.hidden = false;
   }
 
-  function changeView(source) {
+  function changeView(source, followAnchor = true) {
     raw.hidden = !source;
     preview.hidden = source;
     language.text(toggle, source ? "Preview" : "Source");
-    if (!source) scrollToAnchor();
+    if (!source && followAnchor) scrollToAnchor();
+  }
+
+  function renderDocument(followAnchor = true) {
+    raw.textContent = text;
+    try {
+      preview.replaceChildren(renderMarkdown(text, fileUrl, language));
+      toggle.disabled = false;
+      if (status.dataset.message === renderError) {
+        language.text(status, "");
+        status.hidden = true;
+      }
+      changeView(sourceSelected, followAnchor);
+    } catch {
+      preview.replaceChildren();
+      toggle.disabled = true;
+      notify(renderError);
+      changeView(true);
+    }
   }
 
   function scrollToAnchor() {
@@ -104,7 +126,10 @@ function startMarkdownViewer(fileUrl) {
   });
 
   refresh.addEventListener("click", () => location.reload());
-  toggle.addEventListener("click", () => changeView(raw.hidden));
+  toggle.addEventListener("click", () => {
+    sourceSelected = !sourceSelected;
+    changeView(sourceSelected);
+  });
   window.addEventListener("hashchange", scrollToAnchor);
   preview.addEventListener("click", (event) => {
     const link = event.target.closest("a[href^='#']");
@@ -116,15 +141,15 @@ function startMarkdownViewer(fileUrl) {
   fileLabel.textContent = shortPath;
   fileLabel.title = shortPath;
   document.title = shortPath;
-  raw.textContent = text;
-  try {
-    preview.replaceChildren(renderMarkdown(text, fileUrl, language));
-    changeView(false);
-  } catch {
-    toggle.disabled = true;
-    notify("Could not render the preview. The source is still available.");
-    changeView(true);
-  }
+  renderDocument();
+  watchMarkdown((source) => {
+    const nextText = source.replace(/\r\n?/g, "\n");
+    if (nextText === text) return;
+    const { scrollX, scrollY } = window;
+    text = nextText;
+    renderDocument(false);
+    window.scrollTo(scrollX, scrollY);
+  }, (failed) => { refreshStatus.hidden = !failed; });
 }
 
 if (location.protocol === "file:") startMarkdownViewer(new URL(location.href));

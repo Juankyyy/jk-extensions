@@ -32,7 +32,7 @@
     "css": ["viewer.css", "markdown.css"],
     "js": [
       "vendor/marked.umd.js", "vendor/purify.min.js", "vendor/prism.min.js", "vendor/emoji.js",
-      "language.js", "messages.js", "render.js", "viewer.js"
+      "language.js", "messages.js", "render.js", "auto-refresh.js", "viewer.js"
     ]
   }]
 }

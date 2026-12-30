@@ -1,6 +1,6 @@
 "use strict";
 
-const language = startLanguage(markdownSpanish);
+const language = mountMarkdownSettings();
 const fileAccessRequired = document.getElementById("file-access-required");
 const fileAccessStatus = document.getElementById("file-access-status");
 

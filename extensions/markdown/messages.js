@@ -2,6 +2,9 @@
 
 const markdownSpanish = {
   "Settings": "Ajustes",
+  "Close": "Cerrar",
+  "Appearance": "Apariencia",
+  "Reading": "Lectura",
   "Language": "Idioma",
   "Language is managed by JK Launcher.": "JK Launcher gestiona el idioma.",
   "Could not load the language setting.": "No se pudo cargar el ajuste de idioma.",
@@ -34,6 +37,7 @@ const markdownSpanish = {
   "Light": "Claro",
   "Dark": "Oscuro",
   "Could not render the preview. The source is still available.": "No se pudo mostrar la vista previa. Puedes seguir viendo el código fuente.",
+  "Could not load the theme.": "No se pudo cargar el tema.",
   "Could not save the theme.": "No se pudo guardar el tema.",
   "Note": "Nota",
   "Tip": "Consejo",

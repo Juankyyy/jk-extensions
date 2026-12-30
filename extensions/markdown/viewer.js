@@ -30,21 +30,16 @@ async function startMarkdownViewer(fileUrl) {
 
   document.body.classList.add("jk-markdown");
   document.body.innerHTML = `
-    <header class="jk-toolbar jk-reader-toolbar">
+    <header id="reader-toolbar" class="jk-toolbar jk-reader-toolbar">
       <div class="jk-toolbar-inner">
         <strong>JK Markdown</strong>
         <span id="file-name"></span>
         <div class="jk-controls">
           <button id="refresh" type="button" data-message="Refresh">Refresh</button>
           <button id="toggle-view" type="button" data-message="Source" disabled>Source</button>
-          <label class="jk-theme">
-            <span data-message="Theme">Theme</span>
-            <select id="theme">
-              <option value="system" data-message="System">System</option>
-              <option value="light" data-message="Light">Light</option>
-              <option value="dark" data-message="Dark">Dark</option>
-            </select>
-          </label>
+          <button id="open-settings" class="jk-settings-trigger" type="button" aria-haspopup="dialog" aria-controls="settings-panel">
+            <span aria-hidden="true">⚙</span> <span data-message="Settings">Settings</span>
+          </button>
         </div>
       </div>
     </header>
@@ -60,9 +55,11 @@ async function startMarkdownViewer(fileUrl) {
         <article id="preview" class="markdown-body jk-document" hidden></article>
         <pre id="source" class="jk-source jk-document" hidden></pre>
       </div>
-    </main>`;
+    </main>
+    <dialog id="settings-panel" class="jk-settings-panel jk-settings-dialog" aria-labelledby="settings-heading"></dialog>`;
 
-  const language = startLanguage(markdownSpanish);
+  const language = mountMarkdownSettings();
+  const toolbar = document.getElementById("reader-toolbar");
   const fileLabel = document.getElementById("file-name");
   const refresh = document.getElementById("refresh");
   const toggle = document.getElementById("toggle-view");
@@ -73,7 +70,6 @@ async function startMarkdownViewer(fileUrl) {
   const refreshStatus = document.getElementById("refresh-status");
   const preview = document.getElementById("preview");
   const raw = document.getElementById("source");
-  const theme = document.getElementById("theme");
   const renderError = "Could not render the preview. The source is still available.";
   let sourceSelected = false;
   let contentsEntries = [];
@@ -217,7 +213,7 @@ async function startMarkdownViewer(fileUrl) {
         if (!isVisibleHeading(heading)) continue;
         const { top } = heading.getBoundingClientRect();
         if (top < page.clientHeight) firstVisible ??= link;
-        if (top <= (atEnd ? page.clientHeight : 96)) active = link;
+        if (top <= (atEnd ? page.clientHeight : toolbar.offsetHeight + 16)) active = link;
       }
       setCurrentSection(active ?? firstVisible);
     });
@@ -277,26 +273,16 @@ async function startMarkdownViewer(fileUrl) {
     return true;
   }
 
-  function applyTheme(value) {
-    theme.value = value === "dark" || value === "light" ? value : "system";
-    document.body.dataset.theme = theme.value;
+  function updateToolbarHeight() {
+    document.documentElement.style.setProperty("--jk-toolbar-height", `${toolbar.offsetHeight}px`);
+    scheduleCurrentSection();
   }
 
-  theme.disabled = true;
-  chrome.storage.local.get({ theme: "system" }).then(({ theme: value }) => {
-    applyTheme(value);
-  }).catch(() => {}).finally(() => { theme.disabled = false; });
-  theme.addEventListener("change", async () => {
-    applyTheme(theme.value);
-    try {
-      await chrome.storage.local.set({ theme: theme.value });
-    } catch {
-      notify("Could not save the theme.");
-    }
-  });
+  updateToolbarHeight();
+  new ResizeObserver(updateToolbarHeight).observe(toolbar);
+
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
-    if (changes.theme) applyTheme(changes.theme.newValue);
     if (changes.rememberReadingPosition) {
       rememberPosition = changes.rememberReadingPosition.newValue !== false;
       if (!rememberPosition) {

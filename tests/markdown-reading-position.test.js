@@ -39,6 +39,7 @@ async function openViewer(href, storage, { limit = 2000, loadingImage = false } 
   });
   const document = eventTarget({
     contentType: "text/plain",
+    documentElement: { style: { setProperty() {} } },
     body: {
       firstElementChild: { tagName: "PRE", textContent: "Original" },
       childElementCount: 1,
@@ -66,8 +67,7 @@ async function openViewer(href, storage, { limit = 2000, loadingImage = false } 
   await vm.runInNewContext(viewerScript, {
     URL, location, history, window, document,
     markdownAnchorPrefix: "user-content-",
-    markdownSpanish: {},
-    startLanguage: () => ({ text() {} }),
+    mountMarkdownSettings: () => ({ text() {} }),
     renderMarkdown: () => ({}),
     ResizeObserver: class { observe() {} },
     watchMarkdown: (onUpdate) => { update = onUpdate; },

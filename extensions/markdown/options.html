@@ -13,30 +13,13 @@
   <header class="jk-toolbar">
     <div class="jk-toolbar-inner"><strong>JK Markdown</strong></div>
   </header>
-  <main class="jk-settings">
-    <h1 data-message="Settings">Settings</h1>
-    <label for="language" data-message="Language">Language</label>
-    <select id="language" disabled>
-      <option value="en">English</option>
-      <option value="es">Español</option>
-    </select>
-    <p id="language-source" data-message="Language is managed by JK Launcher." hidden>Language is managed by JK Launcher.</p>
-    <p id="language-status" role="status"></p>
-    <label>
-      <input id="auto-refresh" type="checkbox" aria-describedby="auto-refresh-description" checked disabled>
-      <span data-message="Auto-refresh">Auto-refresh</span>
-    </label>
-    <p id="auto-refresh-description" data-message="Update the preview when the file changes while its tab is visible.">Update the preview when the file changes while its tab is visible.</p>
-    <p id="auto-refresh-status" role="status" hidden></p>
-    <label>
-      <input id="remember-reading-position" type="checkbox" aria-describedby="remember-reading-position-description" checked disabled>
-      <span data-message="Remember reading position">Remember reading position</span>
-    </label>
-    <p id="remember-reading-position-description" data-message="Resume where you left off when reopening a file. Positions are stored on this device.">Resume where you left off when reopening a file. Positions are stored on this device.</p>
-    <p id="remember-reading-position-status" role="status" hidden></p>
-    <h2 data-message="Opening local files">Opening local files</h2>
-    <p data-message="Enable file access in the browser’s settings for JK Markdown to preview file URLs and resolve nearby images and links.">Enable file access in the browser’s settings for JK Markdown to preview file URLs and resolve nearby images and links.</p>
-    <a href="viewer.html" data-message="Open viewer">Open viewer</a>
+  <main id="settings-page" class="jk-main jk-settings-page">
+    <section id="settings-panel" class="jk-settings-panel" aria-labelledby="settings-heading"></section>
+    <section class="jk-settings-help">
+      <h2 data-message="Opening local files">Opening local files</h2>
+      <p data-message="Enable file access in the browser’s settings for JK Markdown to preview file URLs and resolve nearby images and links.">Enable file access in the browser’s settings for JK Markdown to preview file URLs and resolve nearby images and links.</p>
+      <a href="viewer.html" target="_blank" rel="noopener" data-message="Open viewer">Open viewer</a>
+    </section>
   </main>
 </body>
 </html>

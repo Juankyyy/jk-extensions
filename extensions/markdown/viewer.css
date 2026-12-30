@@ -20,9 +20,19 @@ body.jk-markdown {
 .jk-markdown [hidden] { display: none !important; }
 .jk-markdown a { color: var(--link); }
 
+:root:has(.jk-markdown) { scrollbar-gutter: stable; }
+:root:has(.jk-reader-toolbar) { scroll-padding-block-start: var(--jk-toolbar-height, 0px); }
+:root:has(.jk-settings-dialog[open]) { overflow: hidden; }
+
 .jk-toolbar {
   background: var(--paper);
   border-bottom: 1px solid var(--line);
+}
+
+.jk-reader-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
 }
 
 .jk-toolbar-inner {
@@ -47,7 +57,7 @@ body.jk-markdown {
 
 #file-name:empty { display: none; }
 
-.jk-controls, .jk-theme {
+.jk-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -64,18 +74,124 @@ body.jk-markdown {
   font-size: 0.875rem;
 }
 
+.jk-markdown .jk-settings-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-inline-start: auto;
+  background: var(--paper);
+}
+
+.jk-markdown .jk-settings-trigger:hover { background: var(--row); }
+
 .jk-markdown button:not(:disabled), .jk-markdown select:not(:disabled) { cursor: pointer; }
 .jk-markdown button:disabled { opacity: 0.55; }
 .jk-markdown :focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
 
-.jk-theme { font-size: 0.875rem; }
-
-.jk-main, .jk-settings {
+.jk-main {
   box-sizing: border-box;
   max-width: 1080px;
   margin: auto;
   padding: clamp(1rem, 3vw, 2rem);
 }
+
+.jk-settings-page { max-width: 42rem; }
+
+.jk-settings-panel {
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--paper);
+  color: var(--text);
+}
+
+.jk-settings-dialog {
+  width: min(35rem, calc(100% - 1.5rem));
+  max-height: min(42rem, calc(100dvh - 1.5rem));
+  padding: 0;
+  overflow: hidden;
+  box-shadow: 0 1.25rem 3.5rem #0005;
+}
+
+.jk-settings-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.jk-settings-dialog::backdrop { background: #0d1117a6; }
+
+.jk-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem clamp(1rem, 4vw, 1.5rem);
+  border-bottom: 1px solid var(--line);
+}
+
+.jk-settings-header h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.jk-settings-body {
+  display: grid;
+  gap: 0.875rem;
+  padding: clamp(0.75rem, 4vw, 1.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.jk-settings-group {
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--page);
+}
+
+.jk-settings-group h2, .jk-settings-help h2 {
+  margin: 0 0 0.45rem;
+  font-size: 0.95rem;
+}
+
+.jk-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.25rem;
+}
+
+.jk-setting-toggle { padding: 0.4rem 0; }
+.jk-setting-toggle ~ .jk-setting-toggle { border-top: 1px solid var(--line); }
+.jk-setting-toggle:has(input:enabled) { cursor: pointer; }
+
+.jk-setting-toggle input {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--link);
+  cursor: inherit;
+}
+
+.jk-setting-toggle small, .jk-setting-description, .jk-setting-status {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.jk-setting-description, .jk-setting-status { margin: 0.35rem 0 0; }
+.jk-setting-status:empty { display: none; }
+
+.jk-settings-help {
+  margin-top: 0.75rem;
+  padding: 0.875rem 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.jk-settings-help p { margin: 0 0 0.4rem; }
 
 .jk-document, .jk-empty {
   margin: 0;
@@ -161,8 +277,8 @@ body.jk-markdown {
   .jk-reader-layout > .jk-contents {
     grid-area: 1 / 2;
     position: sticky;
-    top: 1rem;
-    max-height: calc(100dvh - 2rem);
+    top: calc(var(--jk-toolbar-height, 0px) + 1rem);
+    max-height: calc(100dvh - var(--jk-toolbar-height, 0px) - 2rem);
     margin-bottom: 0;
   }
 }

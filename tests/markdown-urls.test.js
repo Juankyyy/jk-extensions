@@ -43,7 +43,7 @@ test("the start page points to file access settings until permission is enabled"
       tabs: { create: async ({ url }) => { settingsUrl = url; } },
     },
     markdownSpanish: {},
-    startLanguage: () => ({}),
+    mountMarkdownSettings: () => ({}),
   });
   await new Promise(setImmediate);
   assert.equal(permissionNotice.hidden, false);

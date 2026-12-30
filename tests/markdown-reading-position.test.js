@@ -77,6 +77,7 @@ async function openViewer(href, storage, { limit = 2000, loadingImage = false } 
     },
     clearTimeout: (id) => timerCallbacks.delete(id),
     chrome: {
+      runtime: { getURL: (path) => `chrome-extension://markdown-id/${path}` },
       storage: {
         local: {
           get: async (defaults) => Object.fromEntries(

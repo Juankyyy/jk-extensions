@@ -32,14 +32,15 @@ async function startMarkdownViewer(fileUrl) {
   document.body.innerHTML = `
     <header id="reader-toolbar" class="jk-toolbar jk-reader-toolbar">
       <div class="jk-toolbar-inner">
-        <strong>JK Markdown</strong>
+        <strong class="jk-brand">
+          <img src="${chrome.runtime.getURL("icons/icon-48.png")}" alt="" width="24" height="24">
+          JK Markdown
+        </strong>
         <span id="file-name"></span>
         <div class="jk-controls">
           <button id="refresh" type="button" data-message="Refresh">Refresh</button>
           <button id="toggle-view" type="button" data-message="Source" disabled>Source</button>
-          <button id="open-settings" class="jk-settings-trigger" type="button" aria-haspopup="dialog" aria-controls="settings-panel">
-            <span aria-hidden="true">⚙</span> <span data-message="Settings">Settings</span>
-          </button>
+          <button id="open-settings" class="jk-settings-trigger" type="button" aria-haspopup="dialog" aria-controls="settings-panel" data-message="Settings">Settings</button>
         </div>
       </div>
     </header>

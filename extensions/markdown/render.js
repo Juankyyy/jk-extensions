@@ -136,7 +136,7 @@ function addMarkdownHeadingAnchors(content) {
     const slug = label.toLowerCase()
       .replace(/[\uFE0E\uFE0F\u20E3]/g, "")
       .replace(/[^\p{L}\p{N}\p{M}_ -]/gu, "")
-      .replaceAll(" ", "-");
+      .replaceAll(" ", "-") || "section";
     let anchor = heading.id.slice(markdownAnchorPrefix.length);
     if (!anchor) {
       anchor = slug;

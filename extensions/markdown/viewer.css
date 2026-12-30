@@ -90,6 +90,83 @@ body.jk-markdown {
 .jk-empty p:last-child { margin-bottom: 0; }
 .jk-status { margin: 0 0 0.75rem; }
 
+.jk-contents {
+  box-sizing: border-box;
+  max-height: 38dvh;
+  margin-bottom: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  overflow: auto;
+}
+
+.jk-contents h2 {
+  margin: 0 0 0.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.95rem;
+}
+.jk-contents ol { margin: 0; padding: 0; list-style: none; }
+.jk-contents li { margin: 0.15rem 0; }
+.jk-contents a {
+  display: block;
+  padding: 0.35rem 0.5rem;
+  border-inline-start: 2px solid transparent;
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.jk-contents a:hover,
+.jk-contents a:focus-visible { background: var(--row); color: var(--text); }
+.jk-contents a[aria-current="location"] {
+  border-inline-start-color: var(--link);
+  background: light-dark(#ddf4ff, #13233a);
+  color: var(--link);
+  font-weight: 600;
+}
+.jk-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.jk-contents-level-2 { padding-inline-start: 0.5rem; }
+.jk-contents-level-3 { padding-inline-start: 1rem; }
+.jk-contents-level-4 { padding-inline-start: 1.5rem; }
+.jk-contents-level-5 { padding-inline-start: 2rem; }
+.jk-contents-level-6 { padding-inline-start: 2.5rem; }
+
+@media (min-width: 64rem) {
+  .jk-reader-toolbar .jk-toolbar-inner,
+  .jk-reader { max-width: 1344px; }
+
+  .jk-reader-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
+    align-items: start;
+    gap: 1.5rem;
+  }
+
+  .jk-reader-layout > .jk-document { grid-area: 1 / 1; }
+
+  .jk-reader-layout > .jk-contents {
+    grid-area: 1 / 2;
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100dvh - 2rem);
+    margin-bottom: 0;
+  }
+}
+
 .jk-source {
   overflow: auto;
   tab-size: 4;

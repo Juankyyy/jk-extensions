@@ -6,6 +6,7 @@
   <title data-message="JK YouTube Settings">JK YouTube Settings</title>
   <link rel="stylesheet" href="options.css">
   <script src="../language.js" defer></script>
+  <script src="preferences.js" defer></script>
   <script src="options.js" defer></script>
 </head>
 <body>
@@ -27,7 +28,7 @@
         <small id="fix-media-controls-reload" data-message="Reload your YouTube tabs to apply this change.">Reload your YouTube tabs to apply this change.</small>
       </span>
     </label>
-    <p id="status" role="status" aria-live="polite"></p>
+    <p class="youtube-settings-status" role="status" aria-live="polite"></p>
     <section>
       <label for="language" data-message="Language">Language</label>
       <select id="language" aria-describedby="language-source" disabled>

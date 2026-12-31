@@ -6,10 +6,9 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-const source = fs.readFileSync(
-  path.join(__dirname, '../extensions/youtube-tweaks/options/options.js'),
-  'utf8'
-);
+const source = ['preferences.js', 'options.js'].map((file) =>
+  fs.readFileSync(path.join(__dirname, '../extensions/youtube-tweaks/options', file), 'utf8')
+).join('\n');
 
 function optionsPage() {
   function checkbox() {
@@ -25,7 +24,7 @@ function optionsPage() {
   const elements = {
     '#open-channel-videos': channelVideos,
     '#fix-media-controls': mediaControls,
-    '#status': status
+    '.youtube-settings-status': status
   };
   const runtime = {};
   let settingsCallback;

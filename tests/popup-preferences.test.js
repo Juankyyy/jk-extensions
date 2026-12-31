@@ -23,6 +23,14 @@ class Element {
   close() { this.open = false; this.dispatch("close"); }
   append(...children) { this.children.push(...children); }
   prepend(...children) { this.children.unshift(...children); }
+  before(...siblings) { this.insertSiblings(0, siblings); }
+  after(...siblings) { this.insertSiblings(1, siblings); }
+  insertSiblings(offset, siblings) {
+    const parent = this.parentElement;
+    const children = parent.children.filter((child) => !siblings.includes(child));
+    children.splice(children.indexOf(this) + offset, 0, ...siblings);
+    parent.replaceChildren(...children);
+  }
   contains(element) { return this === element || this.children.some((child) => child.contains(element)); }
   replaceChildren(...children) { this.children = children; }
 }
@@ -75,7 +83,7 @@ test("module popups use the header logo to return to their launch section", asyn
   assert.deepEqual(disabled.redirects, ["popup/popup.html#extensions"]);
 });
 
-async function setup({ preferences = {}, denyPermission = false, checkLatest = async () => null, hash = "" } = {}) {
+async function setup({ preferences = {}, denyPermission = false, rejectLayoutSave = false, checkLatest = async () => null, hash = "" } = {}) {
   const modules = getModules();
   const elements = new Map();
   const get = (selector) => {
@@ -89,6 +97,17 @@ async function setup({ preferences = {}, denyPermission = false, checkLatest = a
     get(`#${name}`).hidden = name !== "home";
     return tab;
   });
+  const body = get("body");
+  const classes = new Set();
+  body.classList = { toggle: (name, on) => on ? classes.add(name) : classes.delete(name) };
+  function mountChildren(parent, ...children) {
+    parent.replaceChildren(...children);
+    for (const child of children) child.parentElement = parent;
+  }
+  mountChildren(body, get(".header"), get(".tabs"), get("main"));
+  mountChildren(get("#home"), get(".overview-section"), get("#home-shortcuts"));
+  mountChildren(get(".overview-section"), get("#overview-heading"));
+  mountChildren(get("#home-shortcuts"), get(".shortcuts-heading"), get("#shortcut-list"), get("#shortcut-editor"));
   const state = { ...preferences };
   const navigations = [];
   const openedTabs = [];
@@ -107,7 +126,7 @@ async function setup({ preferences = {}, denyPermission = false, checkLatest = a
       },
     },
     document: {
-      documentElement: {}, querySelector: get,
+      body, documentElement: {}, querySelector: get,
       querySelectorAll: (selector) => selector === '[role="tab"]' ? tabs : [],
       getElementById: (id) => get(`#${id}`),
       createElement: () => new Element(),
@@ -131,6 +150,7 @@ async function setup({ preferences = {}, denyPermission = false, checkLatest = a
             else return Promise.resolve(values);
           },
           async set(value, callback) {
+            if (rejectLayoutSave && "invertPopupLayout" in value) throw new Error("Storage write rejected");
             await save(value);
             callback?.();
           },
@@ -152,7 +172,7 @@ async function setup({ preferences = {}, denyPermission = false, checkLatest = a
   vm.runInContext(read("language.js"), context);
   vm.runInContext(readFileSync("extensions/youtube-tweaks/options/preferences.js", "utf8"), context);
   await vm.runInContext(`(async () => {${read("popup.js").replace(/^import .*\n/gm, "")}})()`, context);
-  return { get, state, navigations, openedTabs, checks: () => checks };
+  return { get, state, classes, navigations, openedTabs, checks: () => checks };
 }
 
 const cards = (app, list) => app.get(`#${list}-list`).children.filter((element) => element.dataset.module);
@@ -206,6 +226,50 @@ test("keyboard navigation works across all three tabs", async () => {
   const returned = await setup({ preferences: { autoUpdates: false }, hash: "#extensions" });
   assert.equal(returned.get("#extensions").hidden, false);
   assert.equal(returned.get("#home").hidden, true);
+});
+
+test("the popup layout is opt-in, saved, and reversible without changing shortcut order", async () => {
+  const app = await setup({
+    preferences: { autoUpdates: false, "jkModule:translate": true, "jkModule:volume": true, jkShortcutOrder: ["volume", "translate"] },
+  });
+  const { get, classes } = app;
+  const layout = get("#invert-popup-layout");
+  const assertLayout = ({ get, classes }, inverted) => {
+    const header = get(".header"), tabs = get(".tabs"), main = get("main");
+    const overview = get(".overview-section"), shortcuts = get("#home-shortcuts");
+    const heading = get(".shortcuts-heading"), list = get("#shortcut-list");
+    assert.equal(get("#invert-popup-layout").checked, inverted);
+    assert.equal(classes.has("inverted-layout"), inverted);
+    assert.deepEqual(get("body").children, inverted ? [main, tabs, header] : [header, tabs, main]);
+    assert.deepEqual(get("#home").children, inverted ? [shortcuts, overview] : [overview, shortcuts]);
+    assert.deepEqual(shortcuts.children.slice(0, 2), inverted ? [list, heading] : [heading, list]);
+    assert.deepEqual(list.children.map((entry) => entry.children[0].dataset.control), ["volume-shortcut", "translate-shortcut"]);
+  };
+  assertLayout(app, false);
+  assert.equal(layout.disabled, false);
+  get("#settings-tab").dispatch("click");
+  layout.checked = true;
+  await layout.dispatch("change");
+  assert.equal(app.state.invertPopupLayout, true);
+  assert.equal(get("#settings").hidden, false);
+  assertLayout(app, true);
+  assertLayout(await setup({ preferences: app.state }), true);
+
+  layout.checked = false;
+  await layout.dispatch("change");
+  assert.equal(app.state.invertPopupLayout, false);
+  assertLayout(app, false);
+});
+
+test("a failed layout save leaves the applied layout and checkbox unchanged", async () => {
+  const app = await setup({ preferences: { autoUpdates: false, invertPopupLayout: true }, rejectLayoutSave: true });
+  const layout = app.get("#invert-popup-layout");
+  layout.checked = false;
+  await layout.dispatch("change");
+  assert.equal(layout.checked, true);
+  assert.equal(app.classes.has("inverted-layout"), true);
+  assert.equal(layout.getAttribute("aria-disabled"), undefined);
+  assert.equal(app.get("#message").textContent, "Could not save settings. Try again.");
 });
 
 test("the settings icons open inactive module settings without enabling the modules", async () => {

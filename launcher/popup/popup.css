@@ -72,6 +72,11 @@ main { padding: 16px; }
 .shortcut { position: relative; }
 .shortcut-button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; }
 .shortcut-tooltip { inset-inline-start: 0; inset-block-end: calc(100% + 4px); width: max-content; }
+.inverted-layout #home-shortcuts { margin: 0 0 12px; padding: 0 0 12px; border: 0; border-bottom: 1px solid var(--border); }
+.inverted-layout #shortcut-list { flex-direction: row-reverse; margin: 0 0 8px; }
+.inverted-layout .shortcut-tooltip { inset: calc(100% + 4px) 0 auto auto; }
+.inverted-layout .overview { margin-bottom: 0; }
+.inverted-layout .header { padding: 12px 16px 16px; }
 #shortcut-rows { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
 .card.shortcut-row { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px; cursor: grab; }
 .shortcut-row-hidden { opacity: .65; }
@@ -160,6 +165,7 @@ dialog .actions { justify-content: flex-end; }
 }
 .setting { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); cursor: pointer; }
 .setting input { flex: none; margin: 3px 0 0; accent-color: var(--accent); }
+#invert-popup-layout-description { display: block; margin-top: 4px; }
 #message:not(:empty) { margin-bottom: 12px; padding: 10px; border-radius: 8px; background: var(--pending); color: var(--warning); }
 
 @media (forced-colors: active) {

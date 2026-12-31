@@ -17,6 +17,7 @@ const inactiveCount = document.querySelector("#inactive-count");
 const activeList = document.querySelector("#active-list");
 const inactiveList = document.querySelector("#inactive-list");
 const languageInput = document.querySelector("#language");
+const invertLayoutInput = document.querySelector("#invert-popup-layout");
 const autoUpdatesInput = document.querySelector("#auto-updates");
 const checkUpdatesButton = document.querySelector("#check-updates");
 const downloadLink = document.querySelector("#download-update");
@@ -35,6 +36,8 @@ const updateMessages = {
   error: "Could not check for updates. Try again.",
 };
 let language = "en";
+let invertedLayout = false;
+let pendingLayout = null;
 let settingsKnown = false;
 let latest = null;
 let updateState = "idle";
@@ -540,6 +543,31 @@ function applyLanguage(next) {
   renderUpdates();
 }
 
+function applyPopupLayout(value) {
+  const inverted = value === true;
+  invertLayoutInput.checked = inverted;
+  if (inverted === invertedLayout) return;
+  invertedLayout = inverted;
+
+  const focused = document.activeElement;
+  const header = document.querySelector(".header");
+  const tabBar = document.querySelector(".tabs");
+  const main = document.querySelector("main");
+  const overview = document.querySelector("#overview-heading").parentElement;
+  const shortcutHeading = document.querySelector(".shortcuts-heading");
+  document.body.classList.toggle("inverted-layout", inverted);
+  if (inverted) {
+    main.after(tabBar, header);
+    shortcuts.after(overview);
+    shortcutList.after(shortcutHeading);
+  } else {
+    main.before(header, tabBar);
+    shortcuts.before(overview);
+    shortcutList.before(shortcutHeading);
+  }
+  if (focused && focused !== document.activeElement) focused.focus();
+}
+
 function setEnabled(id, enabled) {
   if (enabled) enabledModules.add(id);
   else enabledModules.delete(id);
@@ -553,6 +581,7 @@ function setShortcutHidden(id, hidden) {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.language) applyLanguage(changes.language.newValue);
+  if (changes.invertPopupLayout) applyPopupLayout(changes.invertPopupLayout.newValue);
   if (changes.autoUpdates) autoUpdatesInput.checked = changes.autoUpdates.newValue !== false;
   const orderChange = changes[shortcutOrderKey];
   if (orderChange) shortcutOrder = Array.isArray(orderChange.newValue) ? orderChange.newValue : [];
@@ -582,6 +611,24 @@ languageInput.addEventListener("change", async () => {
     notify("Could not save settings. Try again.");
   }
 });
+invertLayoutInput.addEventListener("change", async () => {
+  if (pendingLayout !== null) {
+    invertLayoutInput.checked = pendingLayout;
+    return;
+  }
+  pendingLayout = invertLayoutInput.checked;
+  invertLayoutInput.setAttribute("aria-disabled", "true");
+  notify();
+  try {
+    await chrome.storage.local.set({ invertPopupLayout: pendingLayout });
+  } catch {
+    invertLayoutInput.checked = invertedLayout;
+    notify("Could not save settings. Try again.");
+  } finally {
+    pendingLayout = null;
+    invertLayoutInput.removeAttribute("aria-disabled");
+  }
+});
 autoUpdatesInput.addEventListener("change", async () => {
   try {
     await chrome.storage.local.set({ autoUpdates: autoUpdatesInput.checked });
@@ -594,7 +641,7 @@ checkUpdatesButton.addEventListener("click", () => checkUpdates());
 
 try {
   const preferences = await chrome.storage.local.get({
-    language: "en", autoUpdates: true,
+    language: "en", autoUpdates: true, invertPopupLayout: false,
     [shortcutOrderKey]: [],
     ...Object.fromEntries(modules.map(({ stateKey }) => [stateKey, false])),
     ...Object.fromEntries(modules.map(({ id }) => [shortcutHiddenKey(id), false])),
@@ -607,8 +654,10 @@ try {
   }
   settingsKnown = true;
   applyLanguage(preferences.language);
+  applyPopupLayout(preferences.invertPopupLayout);
   autoUpdatesInput.checked = preferences.autoUpdates !== false;
   languageInput.disabled = false;
+  invertLayoutInput.disabled = false;
   autoUpdatesInput.disabled = false;
   if (autoUpdatesInput.checked) void checkUpdates();
 } catch {

@@ -46,7 +46,7 @@ If you already installed any JK extensions separately, disable their standalone 
 - Set a lower volume limit in Settings.
 - Find and switch to tabs that are playing audio or have an active adjustment.
 
-Click **Adjust volume** in JK Launcher while the tab you want to adjust is active.
+Open **JK Volume** from **Home → Shortcuts** in JK Launcher while the tab you want to adjust is active.
 
 [Historical JK Volume ZIP][volume-download]
 
@@ -69,8 +69,8 @@ Click **Adjust volume** in JK Launcher while the tab you want to adjust is activ
 
 ## ✨ JK Launcher
 
-- **Home** shows how many tools are included, active, and inactive. Open an active tool directly from its icon below. The YouTube shortcut opens a settings dialog.
-- **Extensions** lists the four included tools. Active tools appear first with their own shortcuts; inactive tools appear below. Use the gear to open a tool's settings, **Features** to learn what it does, or the icon next to its version to check for an update. On a fresh installation, all tools start disabled. Disabling a tool keeps its settings.
+- **Home** shows how many tools are included, active, and inactive. Open an active tool from its shortcut below. Select **Edit** to drag shortcuts into a new order or use the eye icon to hide or show them. With a drag handle focused, use the Up and Down arrow keys to reorder. Hidden shortcuts stay dimmed in the editor, and hiding one keeps its tool active. Changes save automatically. The YouTube shortcut opens a settings dialog.
+- **Extensions** lists the four included tools, with active tools first. Use the gear to open a tool's settings, **Features** to learn what it does, or the icon next to its version to check for an update. On a fresh installation, all tools start disabled. Disabling a tool keeps its settings.
 - **Settings** lets you choose the interface language and check for updates to the launcher and its included tools. New versions come in one launcher ZIP. By default, the popup checks GitHub on open; you can turn that off and still check manually.
 
 The launcher and its tools default to English. Set **Settings → Language → Español** in JK Launcher to switch to Spanish.

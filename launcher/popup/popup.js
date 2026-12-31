@@ -7,6 +7,10 @@ const homeTab = document.querySelector("#home-tab");
 const extensionsTab = document.querySelector("#extensions-tab");
 const shortcuts = document.querySelector("#home-shortcuts");
 const shortcutList = document.querySelector("#shortcut-list");
+const editShortcuts = document.querySelector("#edit-shortcuts");
+const shortcutEditor = document.querySelector("#shortcut-editor");
+const shortcutRows = document.querySelector("#shortcut-rows");
+const shortcutStatus = document.querySelector("#shortcut-status");
 const totalCount = document.querySelector("#total-count");
 const activeCount = document.querySelector("#active-count");
 const inactiveCount = document.querySelector("#inactive-count");
@@ -21,6 +25,9 @@ const youtubeDialog = document.querySelector("#youtube-dialog");
 const status = document.querySelector("#message");
 const enabledModules = new Set();
 const pending = new Set();
+const shortcutWrites = new Set();
+const hiddenShortcuts = new Set();
+const shortcutOrderKey = "jkShortcutOrder";
 const moduleUpdates = new Map();
 const updateMessages = {
   idle: "Updates have not been checked.",
@@ -36,6 +43,9 @@ let featuresModule = null;
 let youtubeOpener;
 let youtubeSettingsMounted = false;
 let message = "";
+let shortcutOrder = [];
+let editingShortcuts = false;
+let draggedShortcut = null;
 
 function t(key, values) {
   return translate(language, key, values);
@@ -241,6 +251,156 @@ function makeShortcut(module) {
   return shortcut;
 }
 
+function shortcutHiddenKey(id) {
+  return `jkShortcutHidden:${id}`;
+}
+
+function orderedShortcutIds() {
+  const defaults = [...modules].sort((a, b) => a.name.localeCompare(b.name, language)).map(({ id }) => id);
+  const translateIndex = defaults.indexOf("translate");
+  if (translateIndex > 0) defaults.unshift(...defaults.splice(translateIndex, 1));
+  return [...new Set([...shortcutOrder.filter((id) => defaults.includes(id)), ...defaults])];
+}
+
+async function saveShortcut(key, value) {
+  if (shortcutWrites.has(key)) return false;
+  shortcutWrites.add(key);
+  try {
+    if (message === "Could not save settings. Try again.") notify();
+    await chrome.storage.local.set({ [key]: value });
+    return true;
+  } catch {
+    notify("Could not save settings. Try again.");
+    return false;
+  } finally {
+    shortcutWrites.delete(key);
+  }
+}
+
+async function moveShortcut(module, target) {
+  if (!target || target === module.id || !enabledModules.has(target) || !enabledModules.has(module.id)) return;
+  const order = orderedShortcutIds();
+  const index = order.indexOf(target);
+  order.splice(order.indexOf(module.id), 1);
+  order.splice(index, 0, module.id);
+  if (await saveShortcut(shortcutOrderKey, order)) {
+    const position = order.filter((id) => enabledModules.has(id)).indexOf(module.id) + 1;
+    shortcutStatus.textContent = t("{name} moved to position {position}.", { name: module.name, position });
+  }
+}
+
+function makeShortcutSymbol(pathData) {
+  const namespace = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(namespace, "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("width", "17");
+  icon.setAttribute("height", "17");
+  icon.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(namespace, "path");
+  path.setAttribute("d", pathData);
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "2");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  icon.append(path);
+  return icon;
+}
+
+function makeShortcutRow(module, active, index) {
+  const hidden = hiddenShortcuts.has(module.id);
+  const row = document.createElement("li");
+  row.className = hidden ? "card shortcut-row shortcut-row-hidden" : "card shortcut-row";
+  row.draggable = true;
+  const handle = text("span", "", "shortcut-handle");
+  handle.dataset.control = `shortcut-handle-${module.id}`;
+  handle.tabIndex = 0;
+  handle.setAttribute("role", "group");
+  handle.setAttribute("aria-label", t("Move {name}", module));
+  handle.setAttribute("aria-describedby", "shortcut-help");
+  handle.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown");
+  handle.append(makeShortcutSymbol("M9 5h.1m6 0h.1M9 12h.1m6 0h.1M9 19h.1m6 0h.1"));
+  handle.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    return moveShortcut(module, active[index + (event.key === "ArrowUp" ? -1 : 1)]);
+  });
+  const visibility = text("button", "", "shortcut-visibility");
+  visibility.type = "button";
+  visibility.draggable = false;
+  visibility.dataset.control = `shortcut-visibility-${module.id}`;
+  const label = t(hidden ? "Show {name} shortcut" : "Hide {name} shortcut", module);
+  visibility.setAttribute("aria-label", label);
+  visibility.title = label;
+  visibility.append(makeShortcutSymbol(hidden
+    ? "M3 3l18 18M10.5 6.1 12 6c6 0 10 6 10 6s-1 1.7-3 3.3M6.4 7.7C3.6 9.4 2 12 2 12s4 6 10 6c1.3 0 2.5-.3 3.6-.7"
+    : "M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Zm10-2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"));
+  visibility.addEventListener("click", () => saveShortcut(shortcutHiddenKey(module.id), !hidden));
+  row.addEventListener("dragstart", (event) => {
+    if (visibility.contains(event.target) || shortcutWrites.has(shortcutOrderKey)) {
+      event.preventDefault();
+      return;
+    }
+    draggedShortcut = module.id;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", module.id);
+  });
+  row.addEventListener("dragover", (event) => {
+    if (!draggedShortcut || draggedShortcut === module.id) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    row.dataset.drop = active.indexOf(draggedShortcut) < index ? "after" : "before";
+  });
+  row.addEventListener("dragleave", (event) => {
+    if (!row.contains(event.relatedTarget)) delete row.dataset.drop;
+  });
+  row.addEventListener("drop", (event) => {
+    if (!draggedShortcut) return;
+    event.preventDefault();
+    delete row.dataset.drop;
+    const source = modules.find(({ id }) => id === draggedShortcut);
+    draggedShortcut = null;
+    return moveShortcut(source, module.id);
+  });
+  row.addEventListener("dragend", () => {
+    draggedShortcut = null;
+    for (const item of shortcutRows.children) delete item.dataset.drop;
+  });
+  const icon = makeModuleIcon(module, 25);
+  icon.draggable = false;
+  row.append(handle, icon, text("span", module.name), visibility);
+  return row;
+}
+
+function renderShortcuts() {
+  const focused = document.activeElement?.dataset.control;
+  const active = orderedShortcutIds().filter((id) => enabledModules.has(id));
+  const visible = active.filter((id) => !hiddenShortcuts.has(id));
+  shortcuts.hidden = active.length === 0;
+  if (shortcuts.hidden) editingShortcuts = false;
+  editShortcuts.textContent = t(editingShortcuts ? "Done" : "Edit");
+  editShortcuts.setAttribute("aria-expanded", String(editingShortcuts));
+  shortcutList.hidden = editingShortcuts;
+  shortcutEditor.hidden = !editingShortcuts;
+  document.querySelector("#empty-shortcuts").hidden = editingShortcuts || visible.length > 0;
+  draggedShortcut = null;
+  const findModule = (id) => modules.find((module) => module.id === id);
+  shortcutList.replaceChildren(...(editingShortcuts ? [] : visible.map((id) => makeShortcut(findModule(id)))));
+  shortcutRows.replaceChildren(...(editingShortcuts
+    ? active.map((id, index) => makeShortcutRow(findModule(id), active, index))
+    : []));
+  if (focused?.endsWith("-shortcut") || focused?.startsWith("shortcut-") || document.activeElement === editShortcuts) {
+    const replacement = focused && document.querySelector(`[data-control="${focused}"]`);
+    (replacement || (shortcuts.hidden ? homeTab : editShortcuts)).focus();
+  }
+}
+
+editShortcuts.addEventListener("click", () => {
+  editingShortcuts = !editingShortcuts;
+  shortcutStatus.textContent = "";
+  renderShortcuts();
+});
+
 function makeSettingsButton(module) {
   const button = text("button", "", "module-settings");
   button.type = "button";
@@ -290,16 +450,9 @@ function makeCard(module) {
   heading.append(makeModuleIcon(module, 32), text("h3", module.name, "extension-name"), makeSettingsButton(module), toggle);
   card.append(heading, text("p", copy.description, "description"));
   card.append(...makeVersion(module));
-  const actions = document.createElement("div");
-  actions.className = "actions";
-  if (enabled && !module.action.dialog) {
-    const open = text("button", t(module.action.label), "primary");
-    open.type = "button";
-    open.dataset.control = `${module.id}-open`;
-    open.addEventListener("click", () => openDestination(module.action, open));
-    actions.append(open);
-  }
   if (copy.features?.length) {
+    const actions = document.createElement("div");
+    actions.className = "actions";
     const features = text("button", t("Features"));
     features.type = "button";
     features.dataset.control = `${module.id}-features`;
@@ -310,8 +463,8 @@ function makeCard(module) {
       featuresDialog.showModal();
     });
     actions.append(features);
+    card.append(actions);
   }
-  if ((enabled && !module.action.dialog) || copy.features?.length) card.append(actions);
   return card;
 }
 
@@ -324,11 +477,6 @@ function renderModules() {
   activeList.replaceChildren();
   inactiveList.replaceChildren();
   const sorted = [...modules].sort((a, b) => a.name.localeCompare(b.name, language));
-  const active = sorted.filter(({ id }) => enabledModules.has(id));
-  const translateFirst = active.findIndex(({ id }) => id === "translate");
-  if (translateFirst > 0) active.unshift(...active.splice(translateFirst, 1));
-  shortcutList.replaceChildren(...active.map(makeShortcut));
-  shortcuts.hidden = active.length === 0;
   for (const module of sorted) {
     const card = makeCard(module);
     card.dataset.module = module.id;
@@ -341,9 +489,7 @@ function renderModules() {
     inactiveList.append(text("p", t("All extensions are active."), "muted"));
   }
   if (focused) {
-    const replacement = document.querySelector(`[data-control="${focused}"]`);
-    if (replacement) replacement.focus();
-    else if (focused.endsWith("-shortcut")) homeTab.focus();
+    document.querySelector(`[data-control="${focused}"]`)?.focus();
   }
 }
 
@@ -399,14 +545,32 @@ function setEnabled(id, enabled) {
   else enabledModules.delete(id);
 }
 
+function setShortcutHidden(id, hidden) {
+  if (hidden === true) hiddenShortcuts.add(id);
+  else hiddenShortcuts.delete(id);
+}
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.language) applyLanguage(changes.language.newValue);
   if (changes.autoUpdates) autoUpdatesInput.checked = changes.autoUpdates.newValue !== false;
+  const orderChange = changes[shortcutOrderKey];
+  if (orderChange) shortcutOrder = Array.isArray(orderChange.newValue) ? orderChange.newValue : [];
+  let shortcutsChanged = Boolean(changes.language || orderChange);
+  let modulesChanged = Boolean(changes.language || changes.autoUpdates);
   for (const { id, stateKey } of modules) {
-    if (changes[stateKey]) setEnabled(id, changes[stateKey].newValue === true);
+    if (changes[stateKey]) {
+      setEnabled(id, changes[stateKey].newValue === true);
+      modulesChanged = true;
+    }
+    const visibilityChange = changes[shortcutHiddenKey(id)];
+    if (visibilityChange) {
+      setShortcutHidden(id, visibilityChange.newValue);
+      shortcutsChanged = true;
+    }
   }
-  renderModules();
+  if (modulesChanged) renderModules();
+  if (modulesChanged || shortcutsChanged) renderShortcuts();
 });
 
 languageInput.addEventListener("change", async () => {
@@ -431,9 +595,16 @@ checkUpdatesButton.addEventListener("click", () => checkUpdates());
 try {
   const preferences = await chrome.storage.local.get({
     language: "en", autoUpdates: true,
+    [shortcutOrderKey]: [],
     ...Object.fromEntries(modules.map(({ stateKey }) => [stateKey, false])),
+    ...Object.fromEntries(modules.map(({ id }) => [shortcutHiddenKey(id), false])),
   });
-  for (const { id, stateKey } of modules) setEnabled(id, preferences[stateKey] === true);
+  const savedOrder = preferences[shortcutOrderKey];
+  shortcutOrder = Array.isArray(savedOrder) ? savedOrder : [];
+  for (const { id, stateKey } of modules) {
+    setEnabled(id, preferences[stateKey] === true);
+    setShortcutHidden(id, preferences[shortcutHiddenKey(id)]);
+  }
   settingsKnown = true;
   applyLanguage(preferences.language);
   autoUpdatesInput.checked = preferences.autoUpdates !== false;
@@ -445,3 +616,4 @@ try {
   notify("Could not load settings. Reopen the launcher.");
 }
 renderModules();
+renderShortcuts();

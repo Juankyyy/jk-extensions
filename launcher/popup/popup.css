@@ -65,10 +65,30 @@ main { padding: 16px; }
 .overview dt { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .overview dd { margin: 2px 0 0; color: var(--accent); font-size: 22px; font-weight: 700; }
 #home-shortcuts { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.shortcuts-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#edit-shortcuts[aria-expanded="true"] { background: var(--accent); color: var(--on-accent); }
+#empty-shortcuts, #shortcut-help { margin-top: 8px; }
 #shortcut-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .shortcut { position: relative; }
 .shortcut-button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; }
 .shortcut-tooltip { inset-inline-start: 0; inset-block-end: calc(100% + 4px); width: max-content; }
+#shortcut-rows { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.card.shortcut-row { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px; cursor: grab; }
+.shortcut-row-hidden { opacity: .65; }
+.shortcut-row[data-drop]::after {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 2px solid var(--accent);
+  content: "";
+  pointer-events: none;
+}
+.shortcut-row[data-drop="before"]::after { top: -4px; }
+.shortcut-row[data-drop="after"]::after { bottom: -4px; }
+.shortcut-handle, .shortcut-visibility { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; }
+.shortcut-handle { border-radius: 8px; color: var(--accent); }
+.shortcut-handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shortcut-visibility { margin-inline-start: auto; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .list { display: grid; gap: 10px; margin-top: 10px; }
 .card { padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .extension-heading { display: flex; align-items: center; gap: 9px; }

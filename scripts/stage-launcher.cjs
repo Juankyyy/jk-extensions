@@ -7,13 +7,13 @@ const catalog = require("../launcher/catalog.json");
 const launcher = require("../launcher/manifest.json");
 
 const modulePages = {
-  markdown: { action: { label: "Open viewer", page: "viewer.html" }, settings: { page: "options.html" } },
+  markdown: { action: { page: "viewer.html" }, settings: { page: "options.html" } },
   translate: {
-    action: { label: "Translate text", page: "popup/popup.html", popup: true },
+    action: { page: "popup/popup.html", popup: true },
     settings: { page: "popup/popup.html#settings", popup: true },
   },
   volume: {
-    action: { label: "Adjust volume", page: "popup/popup.html", popup: true },
+    action: { page: "popup/popup.html", popup: true },
     settings: { page: "options/options.html" },
   },
   "youtube-tweaks": { action: { dialog: true }, settings: { dialog: true } },

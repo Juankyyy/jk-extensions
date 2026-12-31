@@ -45,8 +45,17 @@
         </dl>
       </section>
       <section id="home-shortcuts" aria-labelledby="shortcuts-heading" hidden>
-        <h2 id="shortcuts-heading" data-message="Shortcuts">Shortcuts</h2>
+        <div class="shortcuts-heading">
+          <h2 id="shortcuts-heading" data-message="Shortcuts">Shortcuts</h2>
+          <button id="edit-shortcuts" type="button" aria-expanded="false" aria-controls="shortcut-editor">Edit</button>
+        </div>
         <div id="shortcut-list"></div>
+        <p id="empty-shortcuts" class="muted" data-message="No visible shortcuts." hidden>No visible shortcuts.</p>
+        <div id="shortcut-editor" hidden>
+          <p id="shortcut-help" class="muted" data-message="Drag to reorder, or focus a handle and use Up and Down.">Drag to reorder, or focus a handle and use Up and Down.</p>
+          <ul id="shortcut-rows" aria-labelledby="shortcuts-heading"></ul>
+          <p id="shortcut-status" class="visually-hidden" role="status"></p>
+        </div>
       </section>
     </section>
     <section id="extensions" role="tabpanel" aria-labelledby="extensions-tab" hidden>

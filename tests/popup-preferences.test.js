@@ -23,6 +23,7 @@ class Element {
   close() { this.open = false; this.dispatch("close"); }
   append(...children) { this.children.push(...children); }
   prepend(...children) { this.children.unshift(...children); }
+  contains(element) { return this === element || this.children.some((child) => child.contains(element)); }
   replaceChildren(...children) { this.children = children; }
 }
 
@@ -160,7 +161,7 @@ const toggle = (card) => card.children[0].children.find((element) => element.att
 const settings = (card) => card.children[0].children.find((element) => element.className === "module-settings");
 const action = (card) => card.children.find((element) => element.className === "actions").children[0];
 
-test("module switches start disabled, regroup active modules and use their own entry points", async () => {
+test("module switches start disabled and regroup cards without launch buttons", async () => {
   const app = await setup({ preferences: { autoUpdates: false, language: "es" } });
   assert.equal(app.get("#total-count").textContent, "4");
   assert.equal(app.get("#active-count").textContent, "0");
@@ -173,18 +174,16 @@ test("module switches start disabled, regroup active modules and use their own e
   await translate.dispatch("change");
   assert.equal(app.state["jkModule:translate"], true);
   assert.deepEqual(ids(app, "active"), ["translate"]);
-  assert.equal(action(cards(app, "active")[0]).textContent, "Traducir texto");
-  await action(cards(app, "active")[0]).dispatch("click");
-  assert.deepEqual(app.navigations, ["modules/translate/popup/popup.html"]);
-
   const markdown = toggle(cards(app, "inactive")[0]);
   markdown.checked = true;
   await markdown.dispatch("change");
   assert.deepEqual(ids(app, "active"), ["markdown", "translate"]);
   assert.equal(app.get("#active-count").textContent, "2");
   assert.equal(app.get("#inactive-count").textContent, "2");
-  await action(cards(app, "active")[0]).dispatch("click");
-  assert.deepEqual(app.openedTabs, ["modules/markdown/viewer.html"]);
+  for (const card of cards(app, "active")) {
+    const actions = card.children.find((element) => element.className === "actions");
+    assert.deepEqual(actions.children.map((button) => button.textContent), ["Funciones"]);
+  }
   const disable = toggle(cards(app, "active")[1]);
   disable.checked = false;
   await disable.dispatch("change");
@@ -261,6 +260,67 @@ test("Home shortcuts show only active modules and open their tools directly", as
   }
   assert.deepEqual(shortcuts(), []);
   assert.equal(app.get("#home-shortcuts").hidden, true);
+});
+
+test("shortcut order changes by drag and keyboard and survives reopening", async () => {
+  const app = await setup({ preferences: {
+    autoUpdates: false, "jkModule:translate": true, "jkModule:markdown": true, "jkModule:volume": true,
+  } });
+  const edit = app.get("#edit-shortcuts");
+  edit.dispatch("click");
+  assert.equal(edit.attributes["aria-expanded"], "true");
+  assert.equal(app.get("#shortcut-list").hidden, true);
+  const rows = () => app.get("#shortcut-rows").children;
+  const names = () => rows().map((row) => row.children[2].textContent);
+  assert.deepEqual(names(), ["JK Translate", "JK Markdown", "JK Volume"]);
+  const [translate, , volume] = rows();
+  const event = { target: translate, dataTransfer: { setData() {} }, preventDefault() {} };
+  translate.dispatch("dragstart", event);
+  volume.dispatch("dragover", event);
+  assert.equal(volume.dataset.drop, "after");
+  await volume.dispatch("drop", event);
+  assert.deepEqual(names(), ["JK Markdown", "JK Volume", "JK Translate"]);
+  await rows()[2].children[0].dispatch("keydown", { key: "ArrowUp", preventDefault() {} });
+  assert.deepEqual(names(), ["JK Markdown", "JK Translate", "JK Volume"]);
+  assert.equal(app.get("#shortcut-status").textContent, "JK Translate moved to position 2.");
+  const reopened = await setup({ preferences: app.state });
+  assert.deepEqual(reopened.get("#shortcut-list").children.map((item) => item.children[0].attributes["aria-label"]),
+    ["JK Markdown", "JK Translate", "JK Volume"]);
+});
+
+test("hidden shortcuts stay in the editor, retain their module state and can all be restored", async () => {
+  const app = await setup({ preferences: {
+    autoUpdates: false, language: "es", "jkModule:translate": true, "jkModule:volume": true,
+  } });
+  app.get("#edit-shortcuts").dispatch("click");
+  const rows = () => app.get("#shortcut-rows").children;
+  const eye = (index) => rows()[index].children[3];
+  const eyePath = () => eye(0).children[0].children[0].attributes.d;
+  assert.equal(eye(0).attributes["aria-label"], "Ocultar acceso de JK Translate");
+  const visibleEye = eyePath();
+  await eye(0).dispatch("click");
+  assert.match(rows()[0].className, /shortcut-row-hidden/);
+  assert.equal(eye(0).attributes["aria-label"], "Mostrar acceso de JK Translate");
+  assert.notEqual(eyePath(), visibleEye);
+  await eye(1).dispatch("click");
+  app.get("#edit-shortcuts").dispatch("click");
+  assert.deepEqual(app.get("#shortcut-list").children, []);
+  assert.equal(app.get("#home-shortcuts").hidden, false);
+  assert.equal(app.get("#empty-shortcuts").hidden, false);
+  assert.deepEqual(ids(app, "active"), ["translate", "volume"]);
+  const disable = toggle(cards(app, "active")[0]);
+  disable.checked = false;
+  await disable.dispatch("change");
+  const enable = toggle(cards(app, "inactive").find((card) => card.dataset.module === "translate"));
+  enable.checked = true;
+  await enable.dispatch("change");
+  const reopened = await setup({ preferences: app.state });
+  assert.deepEqual(reopened.get("#shortcut-list").children, []);
+  reopened.get("#edit-shortcuts").dispatch("click");
+  for (const row of reopened.get("#shortcut-rows").children) await row.children[3].dispatch("click");
+  reopened.get("#edit-shortcuts").dispatch("click");
+  assert.deepEqual(reopened.get("#shortcut-list").children.map((item) => item.children[0].attributes["aria-label"]),
+    ["JK Translate", "JK Volume"]);
 });
 
 test("declining access does not activate a module", async () => {

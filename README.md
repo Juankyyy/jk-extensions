@@ -11,20 +11,22 @@
   <a href="LICENSE"><img src="https://shieldcn.dev/badge/license-GPL%203.0.svg?variant=secondary&amp;size=xs&amp;mode=dark&amp;logo=lu:Scale&amp;logoColor=A1A1AA&amp;color=3f3f46" alt="License: GPL-3.0"></a>
 </p>
 
-Translate text from a popup, adjust the volume of individual tabs, open YouTube channels directly on their Videos tab, or preview a local README. Each extension works on its own. **JK Launcher** is the recommended way to browse the catalog and manage the extensions you install.
+Translate text from a popup, adjust the volume of individual tabs, open YouTube channels directly on their Videos tab, or preview a local README. **JK Launcher 0.3.0** includes all four tools in one extension. Enable only the ones you want to use.
 
-**[Download JK Launcher][launcher-download]** · [Browse individual extensions](#-extensions) · [GitHub Releases][releases]
+**[GitHub Releases][releases]** · [Explore the included extensions](#-extensions)
 
-The project targets Chromium with Manifest V3. Compatibility varies by browser, and Firefox is not currently supported.
+The all-in-one package targets Chromium 123 or later with Manifest V3. Compatibility varies by browser, and Firefox is not currently supported.
 
 ## 🚀 Getting started
 
-1. Download [JK Launcher][launcher-download] or an [individual extension](#-extensions), then extract the ZIP.
+1. Download the all-in-one `jk-launcher-<version>-chrome.zip` from [GitHub Releases][releases] once available, then extract it. To try the all-in-one launcher before release, [stage it locally](#-for-developers).
 2. Open the browser's extension manager and turn on **Developer mode**.
 3. Select **Load unpacked** and choose the folder containing `manifest.json`. Keep that folder in place so the browser can load it.
-4. If you installed JK Launcher, open it from the browser's extensions menu. Use **Store** to download another extension and repeat steps 1–3 for its ZIP.
+4. Open JK Launcher from the browser's extensions menu, then turn on the tools you want under **Extensions**.
 
 **To update:** download the new ZIP, extract it over the existing folder, and select **Reload** in the browser's extension manager.
+
+If you already installed any JK extensions separately, disable their standalone copies before turning on the corresponding tools in JK Launcher. Separate installations keep their own settings.
 
 ## 🧩 Extensions
 
@@ -36,7 +38,7 @@ The project targets Chromium with Manifest V3. Compatibility varies by browser, 
 - Use Google Translate or DeepL Experimental without an API key.
 - Connect to DeepL API Free or Pro with your own key and track character usage.
 
-[Download JK Translate ZIP][translate-download] · [Provider setup and limitations](docs/translate.md)
+[Historical JK Translate ZIP][translate-download] · [Provider setup and limitations](docs/translate.md)
 
 ### <img src="extensions/volume/icons/icon-32.png" alt="" width="32" height="32" align="absmiddle"> JK Volume
 
@@ -44,17 +46,17 @@ The project targets Chromium with Manifest V3. Compatibility varies by browser, 
 - Set a lower volume limit in Settings.
 - Find and switch to tabs that are playing audio or have an active adjustment.
 
-Open JK Volume from the browser's extensions menu. It requires APIs available in Chromium 116 or later.
+Click **Adjust volume** in JK Launcher while the tab you want to adjust is active.
 
-[Download JK Volume ZIP][volume-download]
+[Historical JK Volume ZIP][volume-download]
 
 ### <img src="extensions/youtube-tweaks/icons/icon-32.png" alt="" width="32" height="32" align="absmiddle"> JK YouTube
 
 - Open YouTube channels on the **Videos** tab by default.
 - Visit **Home** manually or turn off the redirect in Settings.
-- In development: keep desktop YouTube previews from interfering with the main video's Play and Pause controls. This setting is on by default and takes effect when you reload YouTube tabs.
+- Keep desktop YouTube previews from interfering with the main video's Play and Pause controls. This setting is on by default and takes effect when you reload YouTube tabs.
 
-[Download JK YouTube ZIP][youtube-download]
+[Historical JK YouTube ZIP][youtube-download]
 
 ### <img src="extensions/markdown/icons/icon-32.png" alt="" width="32" height="32" align="absmiddle"> JK Markdown
 
@@ -65,23 +67,19 @@ Open JK Volume from the browser's extensions menu. It requires APIs available in
 - Resume reading when you reopen a file. Preview and source positions are saved locally; links to headings take priority.
 - Open **Settings** in the toolbar to change the theme, hide the contents list, turn off syntax highlighting, or adjust language, auto-refresh, and reading position without leaving the current tab.
 
-In development: load `extensions/markdown/` unpacked to try it.
-
 ## ✨ JK Launcher
 
-- **Home** summarizes how many catalog extensions are available, installed, active, or disabled.
-- **Extensions** lets you enable or disable installed catalog extensions and open their settings when available.
-- **Store** shows the catalog, download links, and installation instructions.
-- **Settings** lets you choose the interface language, check for updates, and manage optional download tracking. By default, opening the popup checks GitHub for stable releases. You can turn off automatic checks and still check manually.
+- **Home** shows how many tools are included, active, and inactive. Open an active tool directly from its icon below. The YouTube shortcut opens a settings dialog.
+- **Extensions** lists the four included tools. Active tools appear first with their own shortcuts; inactive tools appear below. Use the gear to open a tool's settings, **Features** to learn what it does, or the icon next to its version to check for an update. On a fresh installation, all tools start disabled. Disabling a tool keeps its settings.
+- **Settings** lets you choose the interface language and check for updates to the launcher and its included tools. New versions come in one launcher ZIP. By default, the popup checks GitHub on open; you can turn that off and still check manually.
 
-The launcher and extensions default to English. Set **Settings → Language → Español** in JK Launcher to switch it and compatible extensions to Spanish. If you use an extension on its own, choose the language in that extension's settings.
+The launcher and its tools default to English. Set **Settings → Language → Español** in JK Launcher to switch to Spanish.
 
 ## 🔐 Permissions and data
 
-- **Extension management (`management`)** is required for JK Launcher. It identifies installed catalog extensions and lets you enable or disable them. The browser may show a permission warning when you install or update the launcher.
-- **Download tracking (`downloads`)** is optional under **Settings → Permissions**. The launcher matches completed entries in the browser's download history against catalog and release URLs. It does not scan folders.
-- **Update checks** use the public GitHub API while the launcher popup is open. If a check fails, Store can still offer the download links bundled with the launcher. There is no background polling.
-- **Settings** are stored locally. The launcher shares its language preference with compatible JK extensions.
+- **Module access.** YouTube requests access to its supported sites, Translate to its provider endpoints, and Volume to tab details. Markdown uses the browser's **Allow access to file URLs** setting. Only enabled tools run on their supported pages.
+- **Update checks** use GitHub while the launcher popup is open. The popup reports when a check fails.
+- **Settings** are stored locally. The launcher and its included tools share the language setting.
 - **Translation** sends the text you type or paste to the selected provider. JK Translate does not access the pages you visit. Google Translate and DeepL Experimental use web endpoints that may be rate-limited or change without notice. See the [provider details](docs/translate.md).
 
 ## 🛠️ For developers
@@ -91,29 +89,27 @@ The launcher and extensions default to English. Set **Settings → Language → 
 
 | Path | Contents |
 |---|---|
-| `launcher/` | Independent launcher, local catalog and popup |
+| `launcher/` | All-in-one manifest, popup, and module controller |
 | `launcher/icons/` | Launcher icons used by the browser and the popup |
-| `extensions/` | Independent extensions, each with its own manifest and package |
+| `extensions/` | Tool sources and per-tool versions, also loadable individually for development |
+| `scripts/stage-launcher.cjs` | Copies the runtime files into one installable folder and writes the release version manifest |
 | `assets/` | Visual assets used by this README |
 | `spec.md` | Project scope, architecture and release workflow (Spanish) |
 
-The launcher and extensions use Manifest V3, native HTML, CSS and JavaScript.
-No build step or dependency installation is required. Load `launcher/` or an individual folder under `extensions/` and reload the extension
-after changing its files.
+The launcher and its tools use Manifest V3, native HTML, CSS and JavaScript. No dependencies or compilation are required. Prepare the all-in-one folder with:
+
+```powershell
+node scripts/stage-launcher.cjs <new-output-directory>
+```
+
+Load the generated `jk-launcher/` folder in the browser. For an update, copy the new staged files into the existing installation folder and reload it. The staging command also writes `jk-launcher-versions.json` next to the folder.
 
 Run the automated checks with `node --test tests/*.test.js`. JK Volume's
 automated test simulates audio capture and cleanup; use the
 [Browser verification steps](spec.md#jk-volume) to check the real audio, popup
 and settings.
 
-Each extension has its own version and ZIP. A GitHub release groups only the
-packages published or updated together. See
-[spec.md](spec.md#distribución-y-versiones) for the verification and release workflow,
-and [AGENTS.md](AGENTS.md) for project conventions.
-The launcher checks unified `v<version>` releases for assets named
-`<component>-<version>-chrome.zip` (using `jk-launcher` for the launcher), and
-also recognizes historical `<component>/v<version>` releases, whose launcher
-asset uses `launcher-<version>-chrome.zip`.
+Publish the ZIP and `jk-launcher-versions.json` together under one stable `v<version>` tag. Put the contents of the staged `jk-launcher/` folder at the root of the ZIP. Update checks compare the launcher and tool versions recorded in that release. See [spec.md](spec.md#distribución-y-versiones) for the release workflow and [AGENTS.md](AGENTS.md) for project conventions.
 
 </details>
 
@@ -133,7 +129,6 @@ The bundled [Space Grotesk](https://fonts.google.com/specimen/Space+Grotesk) fon
 
 <p align="center">⭐ <strong>Finding it useful?</strong> A star helps other people discover the project.</p>
 
-[launcher-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/jk-launcher-0.2.1-chrome.zip
 [translate-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/translate-0.1.0-chrome.zip
 [volume-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/volume-0.1.2-chrome.zip
 [youtube-download]: https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/youtube-tweaks-0.1.3-chrome.zip

@@ -1,8 +1,7 @@
 # Extensions
 
-Each subfolder contains an independent extension. Its `manifest.json` is at
-the root, and the same structure is used to load it in the browser and prepare its
-package.
+Each subfolder contains the source of a JK Launcher tool. Its `manifest.json`
+defines the tool's version and allows it to be loaded on its own for development.
+`scripts/stage-launcher.cjs` assembles all the tools into one installable package.
 
-Consult [the specification](../spec.md) before creating an extension. Do
-not include this file in individual packages.
+Consult [the specification](../spec.md) before adding a tool.

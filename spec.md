@@ -8,19 +8,17 @@ Crear extensiones ligeras que resuelvan tareas concretas de la navegación diari
 
 `AGENTS.md` y `spec.md` se redactan en español. El resto de la documentación, el código, los mensajes internos y el contenido relacionado con Git se escriben en inglés. La interfaz del launcher y de las extensiones está en inglés por defecto y se puede cambiar a español. Las descripciones de los manifiestos que muestra el navegador siguen en inglés. En la interfaz se habla del navegador sin usar nombres de producto cuando no sean imprescindibles.
 
-El ajuste **Settings → Language** de JK Launcher prevalece mientras esté activo y accesible. Las extensiones compatibles consultan el idioma al abrir o volver a enfocar su interfaz; si ya está abierta, el launcher avisa al cambiar la preferencia. Si una extensión se usa sin el launcher, su página de opciones permite elegir un idioma local, que se conserva aunque más adelante se use el launcher. Si no hay una preferencia guardada, se usa inglés.
-
-Cada paquete incluye sus traducciones. El idioma se guarda en `chrome.storage.local`; el service worker de JK Launcher solo responde a las extensiones JK autorizadas y les avisa cuando cambia este ajuste, mediante mensajería entre extensiones. No se necesitan permisos adicionales ni sondeo. Al añadir una extensión, actualiza las listas de IDs autorizados y el catálogo.
+El ajuste **Settings → Language** de JK Launcher se aplica a sus módulos y a las interfaces que ya estén abiertas. Se guarda en `chrome.storage.local`; el valor predeterminado es inglés. Las extensiones distribuidas anteriormente por separado conservan su preferencia local y siguen pudiendo consultar la del launcher mediante el protocolo existente.
 
 ## Extensiones y ajustes
 
-- Cada extensión vive en `extensions/<nombre>/`, tiene su propio `manifest.json`, versión y paquete, y se instala y funciona de forma independiente.
+- Cada módulo vive en `extensions/<nombre>/` y tiene su propio `manifest.json` como fuente de su versión y de la configuración que se usa al empaquetarlo. Su carpeta sigue siendo cargable de forma independiente para desarrollo.
 - Cada extensión ofrece los ajustes útiles para su función en su propia página de opciones. Las preferencias se guardan localmente y los valores predeterminados permiten usarla sin configurarla primero.
 - Antes de implementar una extensión, define qué problema resuelve, dónde debe funcionar, cómo se activa y cómo comprobar que cumple su objetivo.
 
 ## Arquitectura y organización
 
-El repositorio agrupa paquetes independientes, sin una extensión principal obligatoria:
+JK Launcher es el único paquete que se distribuye en las versiones todo en uno:
 
 ```text
 jk-extensions/
@@ -33,6 +31,8 @@ jk-extensions/
 │       ├── popup.html
 │       ├── popup.css
 │       └── popup.js
+├── scripts/
+│   └── stage-launcher.cjs
 └── extensions/
     └── <nombre>/
         ├── manifest.json
@@ -42,26 +42,22 @@ jk-extensions/
             └── options.js
 ```
 
-Este árbol es una guía, no una plantilla que obligue a crear archivos vacíos. Cada extensión incorpora solo lo que necesita: por ejemplo, `popup/`, scripts de contenido o un service worker cuando su función lo requiera. La carpeta de la extensión es la raíz cargable en el navegador y la raíz de su ZIP; no depende de archivos situados fuera de ella. El ZIP incluye la licencia; la documentación de desarrollo y las pruebas quedan fuera.
+El comando `node scripts/stage-launcher.cjs <directorio-nuevo>` copia los archivos en `jk-launcher/`, la carpeta que se carga en el navegador. Genera `bundled-modules.js` con el catálogo, las versiones, los accesos y los scripts de cada módulo. El paquete lleva un único manifiesto, la licencia y los archivos de los módulos. No incluye los manifiestos individuales, la documentación de desarrollo ni las pruebas.
 
-Se emplean Manifest V3, HTML, CSS y JavaScript nativos, sin compilación ni dependencias por defecto. Los ajustes se guardan en `chrome.storage.local` y pertenecen a la extensión que los utiliza. Firefox se abordará cuando se incorpore esa plataforma, sin anticipar una estructura o compilación específicas.
+Se emplean Manifest V3, HTML, CSS y JavaScript nativos. La preparación del ZIP copia los archivos sin compilarlos ni instalar dependencias. Los ajustes de cada módulo se guardan localmente dentro del launcher.
 
 ## Distribución y versiones
 
 El trabajo diario se hace en `dev`, donde se prueban juntos el launcher y las extensiones. `main` reúne los cambios verificados y puede avanzar entre publicaciones. Los tags de release identifican los commits publicados.
 
-Cada publicación tiene una única release de GitHub con un tag del proyecto en formato `v<versión>`, por ejemplo, `v0.1.0`. Puede incluir el launcher, una o varias extensiones, o cualquier combinación de ellos. Solo incluye los paquetes que se publican por primera vez o se actualizan en esa ocasión.
+Cada publicación todo en uno contiene un ZIP que incluye todos los módulos y un archivo `jk-launcher-versions.json` con la versión del launcher y de cada módulo. Se adjuntan juntos a una release de GitHub con un tag del proyecto en formato `v<versión>`. Para el ZIP de Chromium, usa `jk-launcher-<versión-del-launcher>-chrome.zip`. Conserva las descargas históricas.
 
-El launcher y cada extensión mantienen su propia versión en `manifest.json`, independiente de la versión de la release. Cada ZIP se instala por separado y su nombre identifica el componente, su versión y el navegador. Los paquetes que no cambian conservan su versión y sus descargas anteriores.
-
-Para JK Launcher, usa el nombre `jk-launcher-<versión>-<navegador>.zip`, por ejemplo `jk-launcher-0.1.0-chrome.zip`.
-
-Por ejemplo, `jk-extensions v0.1.0` puede incluir JK Launcher `0.1.0` y JK YouTube `0.1.0`; `jk-extensions v0.1.1`, solo JK Launcher `0.1.1`; y `jk-extensions v0.1.2`, JK Launcher `0.1.2`, JK Volume `0.1.0` y JK YouTube `0.1.1`. Sus ZIP para la plataforma Chromium se llaman, respectivamente, `jk-launcher-0.1.2-chrome.zip`, `volume-0.1.0-chrome.zip` y `youtube-tweaks-0.1.1-chrome.zip`.
+El launcher y los módulos mantienen sus versiones en sus respectivos `manifest.json`. Si cambia un módulo, incrementa la versión del módulo y del launcher para distribuir el ZIP nuevo. Los módulos que no cambian conservan su versión.
 
 1. Verifica en `dev` los cambios que se van a integrar y pásalos a `main` cuando estén listos. Esta integración puede hacerse antes de decidir cuándo publicar.
-2. Para publicar, elige el commit de `main` que se va a etiquetar y prepara desde ese commit cada ZIP con `manifest.json` y una copia de `LICENSE` en la raíz.
-3. Descomprime cada ZIP y carga la carpeta en el navegador que se vaya a verificar. Comprueba que se instala y que funcionan la utilidad y sus ajustes. Si la publicación incluye cambios compartidos, prueba juntos los componentes afectados. Aplica las verificaciones de ligereza de `AGENTS.md`.
-4. Etiqueta el commit del que salieron los ZIP verificados y publica una sola release para ese tag, con los ZIP como adjuntos. Comprueba sus enlaces directos después de publicar.
+2. Elige el commit de `main` que se va a etiquetar y ejecuta `node scripts/stage-launcher.cjs <directorio-nuevo>` desde ese commit. Comprime el contenido de la carpeta `jk-launcher/` de modo que `manifest.json` y `LICENSE` queden en la raíz del ZIP.
+3. Descomprime el ZIP y carga esa carpeta en el navegador que se vaya a verificar. Comprueba la activación, los accesos, los permisos y la desactivación de cada módulo, incluida la liberación del audio. Aplica las verificaciones de ligereza de `AGENTS.md`.
+4. Etiqueta el commit del que salió el ZIP y publica la release con el ZIP y el `jk-launcher-versions.json` generado en el mismo paso. Comprueba ambos enlaces directos y busca actualizaciones desde el launcher.
 
 En las primeras versiones, la instalación es manual: descarga y descomprime el ZIP, activa **Modo desarrollador** en el gestor de extensiones del navegador y elige **Cargar descomprimida** para seleccionar la carpeta con `manifest.json`. Para actualizar, reemplaza los archivos de esa carpeta con los de la nueva versión y pulsa **Recargar** en el gestor de extensiones. Los nombres de las opciones pueden variar entre navegadores.
 
@@ -71,40 +67,21 @@ Las notas se escriben en inglés y se inspiran en la [release v0.5.1 de Auto Que
 
 A la izquierda del nombre de cada componente, muestra su icono oficial de 32 × 32 px a 20 × 20 px. Enlaza el PNG del tag de la release para que el icono se conserve en publicaciones anteriores.
 
-La sección **📦 Downloads** lista la última versión publicada de JK Launcher y de cada extensión disponible para cada navegador, aunque algún componente no se haya actualizado en esa release. Los componentes aún no publicados no aparecen.
+La sección **📦 Downloads** enlaza directamente al ZIP de JK Launcher y muestra su tamaño real. La descripción indica que incluye todos los módulos; el archivo de versiones va adjunto para que el launcher pueda consultar las actualizaciones.
 
-- Agrupa las descargas por navegador. Dentro de cada grupo, presenta primero una tabla exclusiva para **JK Launcher — Recommended** si existe su ZIP publicado, seguida de una tabla **Individual extensions** si hay extensiones publicadas para ese navegador. Ordena las extensiones alfabéticamente por su nombre visible.
-- Usa las columnas **File**, **Size** y **Description** en ambas tablas. Muestra el tamaño real y enlaza cada nombre directamente al ZIP de su última versión publicada. Para los componentes no actualizados, enlaza a sus ZIP de releases anteriores sin adjuntarlos de nuevo. Omite los grupos y las tablas sin descargas publicadas.
+## JK Launcher todo en uno
 
-## JK Launcher recomendado
+JK Launcher incluye Markdown, Translate, Volume y YouTube. **Inicio** es la pantalla inicial: muestra el total de módulos, cuántos están activos y cuántos están desactivados. En **Extensiones** se muestran las activas arriba y las desactivadas abajo, en orden alfabético dentro de cada grupo. Cada tarjeta incluye su interruptor, un engranaje para abrir sus ajustes sin activarla, su versión y un botón **Funciones** que abre un diálogo. **Ajustes** reúne el idioma, los permisos y las actualizaciones del launcher.
 
-JK Launcher es la forma recomendada de consultar el catálogo del proyecto y gestionar sus extensiones desde un solo lugar. Las extensiones también se pueden instalar y usar por separado; las preferencias de cada utilidad siguen guardándose en la extensión que las utiliza.
+Debajo del resumen de **Inicio**, **Accesos directos** muestra solo los iconos de los módulos activos, con Translate primero. Cada icono muestra el nombre de la extensión al pasar el puntero o enfocarlo con el teclado. En Translate y Volume, el icono de la cabecera lleva una flecha pequeña y permite volver a la pestaña de origen. Los dos ajustes de YouTube se muestran en el mismo diálogo al pulsar el acceso de Inicio o su engranaje en Extensiones.
 
-En la plataforma Chromium, el launcher requiere el permiso `management` para activar o desactivar las extensiones instaladas del proyecto; el comportamiento debe verificarse en cada navegador. En Firefox, [`management.setEnabled()`](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/management/setEnabled) solo permite cambiar el estado de los temas. Si se incorpora Firefox, el launcher podrá ofrecer el catálogo y el acceso a los ajustes y dejar la activación en el gestor del navegador.
+Los módulos empiezan desactivados en instalaciones nuevas. La selección se conserva al actualizar. Al desactivar un módulo se conservan sus preferencias y se detiene su actividad: se cierran las capturas de Volume, las vistas de archivos Markdown vuelven al original y YouTube restaura los controles multimedia de la página. Al activar YouTube o Markdown, recarga las pestañas que ya estuvieran abiertas para aplicar el cambio allí. Los scripts de ambos módulos se registran dinámicamente solo cuando están activos.
 
-El launcher es un paquete independiente en `launcher/`:
+Translate solicita acceso a los servicios de traducción, Volume al detalle de las pestañas y YouTube a sus sitios al activar cada módulo. El acceso a URLs de archivos para Markdown se habilita en el gestor del navegador. El launcher conserva su ID `djcfkocpgemefcpggkbdpdclbegblcme`; una actualización conserva el idioma y la preferencia de comprobación existentes. Los ajustes de extensiones instaladas por separado permanecen en sus instalaciones. Desactiva esas copias antes de activar los mismos módulos en el launcher.
 
-- Un catálogo local incluirá, para cada extensión, su nombre, descripción, identificador de extensión de Chromium, nombre de release y, cuando esté publicado, enlace directo al ZIP de una release concreta. Las extensiones en desarrollo se reconocen al instalarlas descomprimidas y aparecen en Tienda cuando se comprueba que existe su primera publicación. Mantén disponibles las URL que usan los launchers ya publicados, aunque esos ZIP se incluyan también en una release unificada.
-- El permiso `management` se declara como obligatorio. El navegador puede mostrar un aviso al instalar o actualizar; el launcher no puede concederse permisos en silencio. Si falla la consulta, el catálogo seguirá disponible, pero no se afirmará que las extensiones estén instaladas o ausentes.
-- Con permiso, se consultarán los identificadores del catálogo para mostrar las extensiones activas, desactivadas o no instaladas. La activación y desactivación se iniciarán mediante una acción del usuario y se contemplarán los errores o confirmaciones del navegador.
-- El acceso a **Ajustes** corresponderá a la extensión activa. Antes de cerrar la implementación, se verificará en el navegador cómo abrir desde el launcher la página indicada por `management.ExtensionInfo.optionsUrl`.
-- Los identificadores de extensión de Chromium deberán ser estables antes de publicar cada primer ZIP para que el catálogo pueda reconocer las instalaciones. Se documentará y verificará su conservación al cargar el paquete desde otra carpeta; el campo público [`key`](https://developer.chrome.com/docs/extensions/reference/manifest/key) del manifiesto permite mantener un ID coherente. No se incluirán claves privadas en el repositorio ni en los paquetes.
+Al abrir el popup, el launcher consulta las releases públicas de GitHub. Se puede desactivar esta consulta en Ajustes y usar **Comprobar actualizaciones** manualmente o pulsar el icono de comprobación junto a la versión de un módulo. Ambos controles comparten la misma consulta al ZIP estable de JK Launcher y las versiones incluidas según el archivo `jk-launcher-versions.json` de esa release. El resultado aparece debajo de la versión de cada módulo. Si hay una actualización, tanto Ajustes como las tarjetas de los módulos que cambian enlazan al mismo ZIP del launcher. La instalación de la actualización es manual.
 
-El catálogo incluye JK Markdown, JK Translate, JK Volume y JK YouTube. `catalog.json` contiene una lista de objetos con `name`, `description`, `id` de extensión de Chromium, `releaseName`, un objeto `es` con el texto en español y, para cada componente publicado, `downloadUrl` HTTPS de GitHub. `version` y `features` son opcionales. `description` y `features` en la raíz de cada entrada están en inglés. Si hay funciones, `features` incluye una descripción no vacía por función en ambos idiomas. Cada ID, nombre de release y URL de descarga debe ser único. Cada entrada incluye su icono oficial de 48 × 48 px en el paquete del launcher, en `launcher/icons/<releaseName>.png`. Añadir o modificar entradas requiere distribuir una nueva versión del launcher.
-
-Los IDs de extensión de Chromium son `djcfkocpgemefcpggkbdpdclbegblcme` para JK Launcher, `ghkijhfcbfhejkmakfjfcgpjhegnolde` para JK Markdown, `jlnolmpmgkbadhhjfgkcdkmhooaelbfd` para JK Translate, `ehmbjelcplelkiccianbjhacmopccfmf` para JK Volume y `goabjegimpnbakimpppjeoggmhihclhb` para JK YouTube. Conserva las claves públicas de sus manifiestos al actualizar los paquetes.
-
-El popup organiza la información en **Inicio**, **Extensiones**, **Tienda** y **Ajustes**. El resumen y la biblioteca se limitan a las extensiones del catálogo: sin permiso o si falla una consulta, los datos correspondientes se presentan como sin comprobar, nunca como cero. La tienda distingue entre una extensión instalada, un ZIP descargado y una descarga disponible. Para las instalaciones enlaza a **Mis extensiones**; para los ZIP reconocidos ofrece la guía de instalación. No instala ni actualiza extensiones automáticamente.
-
-El launcher ofrece accesos a las interfaces de las extensiones; cada extensión conserva su código, sus permisos y su funcionamiento. En **Inicio**, la fila de **JK YouTube** abre los ajustes de la extensión cuando está activa. La fila de **JK Volume** muestra su estado. Para ajustar el audio, abre JK Volume desde el menú de extensiones del navegador, sin necesidad de anclarla: la captura requiere que pulses la acción de JK Volume directamente.
-
-Al abrir el popup, el launcher consulta las releases públicas de GitHub mediante `api.github.com`, sin sondeo ni actividad en segundo plano. En Ajustes se puede desactivar esa consulta automática; la preferencia se guarda localmente y está activada por defecto. **Comprobar actualizaciones** permite consultar manualmente aunque esté desactivada. Compara la última versión estable de cada componente con la instalada y muestra los ZIP disponibles. Los tags unificados siguen `v<versión>`; cada ZIP indica la versión propia del componente con el formato `<nombre>-<versión>-chrome.zip` y el nombre `jk-launcher` para el launcher. También se reconocen los tags históricos `<nombre>/v<versión>` y el nombre anterior `launcher` para su ZIP. Si falla la consulta, lo indica y la tienda conserva el enlace local como alternativa, que puede estar desactualizada. Las actualizaciones se instalan manualmente.
-
-Cuando una entrada tenga funciones, **Funciones** abre un diálogo compartido desde Tienda o Mis extensiones. **Cómo instalar** abre la guía de instalación y actualización sin cambiar de pestaña. El README principal también describe en inglés las funciones de cada extensión y señala si aún está en desarrollo; se mantienen ambas descripciones actualizadas cuando cambie su comportamiento.
-
-El permiso `downloads` es opcional y se puede activar o retirar desde **Ajustes → Permisos**. El diálogo explicativo solo se abre al pulsar el control de seguimiento, sin impedir el uso de la tienda ni de Extensiones si se rechaza. Cuando se concede, el launcher consulta el historial del navegador para reconocer descargas completadas de las URL exactas del catálogo o de la última versión publicada; el permiso da acceso al historial de descargas. La información del navegador sobre la existencia de un archivo puede quedar desactualizada. El popup consulta los datos mientras está abierto, sin scripts de contenido ni sondeo periódico.
-
-Las API de extensiones disponibles no proporcionan al launcher cifras de CPU y memoria por extensión; no se muestran cifras estimadas.
+Para verificar el paquete, activa cada módulo, cierra y abre el popup, y comprueba el orden, los accesos y el idioma. Verifica Volume desde el launcher sobre una pestaña con audio, cierra el popup y desactiva el módulo para confirmar que se libera la captura. Comprueba que Markdown vuelve al archivo original y que YouTube deja de aplicar sus cambios en pestañas abiertas. Para probar actualizaciones, usa una release estable con el ZIP y su archivo de versiones y comprueba que coinciden el enlace y las versiones mostradas; repite sin conexión, con una comprobación manual y desde una instalación actualizada.
 
 ## JK Markdown
 

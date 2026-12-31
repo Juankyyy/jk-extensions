@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const { existsSync, mkdtempSync, readFileSync, rmSync } = require("node:fs");
 const { tmpdir } = require("node:os");
-const { join } = require("node:path");
+const { dirname, join } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { test } = require("node:test");
 const { stageLauncher } = require("../scripts/stage-launcher.cjs");
@@ -30,9 +30,18 @@ test("the staged launcher contains one manifest, all runnable module entries, an
     for (const file of [...pages, icon, ...scripts.flatMap(({ js, css = [] }) => [...js, ...css])]) {
       assert.ok(existsSync(join(bundle, file)), file);
     }
+    if (action.popup) {
+      const page = join(bundle, action.page);
+      const html = readFileSync(page, "utf8");
+      const href = html.match(/href="([^"]*module-popup\.css)"/)?.[1];
+      assert.ok(href && existsSync(join(dirname(page), href)), `${action.page}: module-popup.css`);
+      assert.doesNotMatch(html, /popup-frame\.css/);
+      assert.match(html, /<script type="module" src="[^"]*popup-arrival\.js"><\/script>[\s\S]*<script type="module" src="popup\.js"><\/script>/);
+    }
   }
   assert.deepEqual(manifest.web_accessible_resources[0].resources, ["modules/markdown/icons/icon-48.png"]);
   const popup = readFileSync(join(bundle, "popup/popup.html"), "utf8");
+  assert.doesNotMatch(popup, /popup-frame\.css/);
   assert.match(popup, /id="home-tab"[^>]*aria-selected="true"/);
   assert.match(popup, /id="active-list"[\s\S]*id="inactive-list"/);
   assert.match(popup, /<dialog id="youtube-dialog"/);

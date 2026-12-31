@@ -1,7 +1,7 @@
 "use strict";
 
-const { cpSync, mkdirSync, writeFileSync } = require("node:fs");
-const { basename, dirname, join, resolve } = require("node:path");
+const { cpSync, mkdirSync, readFileSync, writeFileSync } = require("node:fs");
+const { basename, dirname, join, relative, resolve, sep } = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 const catalog = require("../launcher/catalog.json");
 const launcher = require("../launcher/manifest.json");
@@ -50,6 +50,19 @@ function getModules() {
   });
 }
 
+function prepareModulePopup(bundle, page) {
+  const file = join(bundle, page);
+  const source = readFileSync(file, "utf8");
+  const popupScript = '<script type="module" src="popup.js"></script>';
+  if (!source.includes("</head>") || !source.includes(popupScript)) throw new Error(`Missing popup entry in ${page}.`);
+  const style = relative(dirname(file), join(bundle, "popup", "module-popup.css")).split(sep).join("/");
+  const link = `  <link rel="stylesheet" href="${style}">\n`;
+  const script = relative(dirname(file), join(bundle, "popup", "popup-arrival.js")).split(sep).join("/");
+  const arrival = `  <script type="module" src="${script}"></script>\n`;
+  writeFileSync(file, source.replace(popupScript, `${arrival}  ${popupScript}`)
+    .replace("</head>", `${link}</head>`));
+}
+
 function stageLauncher(output) {
   const modules = getModules();
   const optionalOrigins = modules.flatMap(({ permissions }) => permissions?.origins ?? []);
@@ -67,11 +80,12 @@ function stageLauncher(output) {
     filter: (file) => basename(file) !== "catalog.json" &&
       !modules.some(({ id }) => file === join(root, "launcher", "icons", `${id}.png`)),
   });
-  for (const { id } of modules) {
+  for (const { id, action } of modules) {
     cpSync(join(root, "extensions", id), join(bundle, "modules", id), {
       recursive: true,
       filter: (file) => basename(file) !== "manifest.json",
     });
+    if (action.popup) prepareModulePopup(bundle, action.page);
   }
   cpSync(join(root, "LICENSE"), join(bundle, "LICENSE"));
   writeFileSync(join(bundle, "bundled-modules.js"), `export const modules = ${JSON.stringify(modules, null, 2)};\n`);

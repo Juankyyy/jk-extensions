@@ -38,6 +38,8 @@ test("module popups use the header logo to return to their launch section", asyn
     const redirects = [];
     const context = {
       brand, settingsOnly,
+      animatePopupArrival() {},
+      navigatePopup: (url, direction) => redirects.push({ url, direction }),
       location: { hash, replace: (url) => redirects.push(url) },
       document: { head: new Element(), createElement: () => new Element(), createElementNS: () => new Element() },
       chrome: {
@@ -49,7 +51,7 @@ test("module popups use the header logo to return to their launch section", asyn
       },
     };
     const opened = await vm.runInNewContext(
-      `${read.replace("export ", "")}\nmountModulePopup("translate", brand, { settingsOnly })`, context,
+      `${read.replace(/^import .*\n/gm, "").replace("export ", "")}\nmountModulePopup("translate", brand, { settingsOnly })`, context,
     );
     return { opened, brand, back: brand.children[0], logo, redirects };
   }
@@ -60,6 +62,9 @@ test("module popups use the header logo to return to their launch section", asyn
   assert.equal(fromHome.brand.children.length, 2);
   assert.equal(fromHome.back.children[0], fromHome.logo);
   assert.equal(fromHome.back.children[2].textContent, "Volver a Inicio");
+  fromHome.back.dispatch("click", { button: 0, preventDefault() {} });
+  fromHome.back.dispatch("click", { button: 0, ctrlKey: true, preventDefault: assert.fail });
+  assert.deepEqual(fromHome.redirects, [{ url: "popup/popup.html", direction: "back" }]);
   const fromSettings = await mount("#settings", true, false);
   assert.equal(fromSettings.opened, true);
   assert.equal(fromSettings.back.href, "popup/popup.html#extensions");
@@ -91,6 +96,8 @@ async function setup({ preferences = {}, denyPermission = false, checkLatest = a
   get("#youtube-dialog").querySelector = get;
   const context = vm.createContext({
     modules, AbortSignal, fetch() {},
+    animatePopupArrival() {},
+    navigatePopup: async (url) => { navigations.push(url); },
     Releases: {
       ...require("../launcher/popup/releases.js"),
       async checkLatest(...args) {
@@ -143,7 +150,7 @@ async function setup({ preferences = {}, denyPermission = false, checkLatest = a
   const read = (file) => readFileSync(`launcher/popup/${file}`, "utf8");
   vm.runInContext(read("language.js"), context);
   vm.runInContext(readFileSync("extensions/youtube-tweaks/options/preferences.js", "utf8"), context);
-  await vm.runInContext(`(async () => {${read("popup.js").split("\n").slice(1).join("\n")}})()`, context);
+  await vm.runInContext(`(async () => {${read("popup.js").replace(/^import .*\n/gm, "")}})()`, context);
   return { get, state, navigations, openedTabs, checks: () => checks };
 }
 

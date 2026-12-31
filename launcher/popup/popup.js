@@ -1,4 +1,5 @@
 import { modules } from "../bundled-modules.js";
+import { navigatePopup } from "./popup-motion.js";
 
 const installedVersion = chrome.runtime.getManifest().version;
 const tabs = [...document.querySelectorAll('[role="tab"]')];
@@ -203,7 +204,7 @@ async function openDestination(destination, opener, fromHome = false) {
   }
   const url = chrome.runtime.getURL(destination.page);
   if (destination.popup) {
-    location.assign(fromHome ? `${url}#home` : url);
+    await navigatePopup(fromHome ? `${url}#home` : url, "forward");
   } else {
     try {
       await chrome.tabs.create({ url });

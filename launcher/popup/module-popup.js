@@ -1,3 +1,5 @@
+import { navigatePopup } from "./popup-motion.js";
+
 export async function mountModulePopup(id, brand, { settingsOnly = false } = {}) {
   const stateKey = `jkModule:${id}`;
   const fromHome = location.hash === "#home";
@@ -5,6 +7,11 @@ export async function mountModulePopup(id, brand, { settingsOnly = false } = {})
   const back = document.createElement("a");
   back.href = launcherPage;
   back.className = "launcher-back";
+  back.addEventListener("click", (event) => {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
+    event.preventDefault();
+    void navigatePopup(back.href, "back");
+  });
   const arrow = document.createElement("span");
   arrow.className = "launcher-back-arrow";
   arrow.setAttribute("aria-hidden", "true");
@@ -51,10 +58,6 @@ export async function mountModulePopup(id, brand, { settingsOnly = false } = {})
   }
 
   translate(settings?.language);
-  const style = document.createElement("link");
-  style.rel = "stylesheet";
-  style.href = chrome.runtime.getURL("popup/module-popup.css");
-  document.head.append(style);
   const logo = brand.querySelector("img");
   logo.replaceWith(back);
   back.prepend(logo);

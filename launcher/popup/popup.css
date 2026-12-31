@@ -7,6 +7,7 @@
 
 :root {
   color-scheme: light dark;
+  overflow-x: clip;
   font-family: "Space Grotesk", system-ui, sans-serif;
   --page: #f3f5fc;
   --surface: #fff;
@@ -128,6 +129,15 @@ dialog::backdrop { background: rgb(10 16 32 / 65%); }
 dialog .actions { justify-content: flex-end; }
 #youtube-dialog small { display: block; margin-top: 4px; }
 .youtube-settings-status:not(:empty) { margin-top: 10px; }
+@media (prefers-reduced-motion: no-preference) {
+  #youtube-dialog[open] { animation: youtube-enter 190ms cubic-bezier(.16, 1, .3, 1); }
+  #youtube-dialog[open]::backdrop { animation: youtube-backdrop 170ms ease-out; }
+  @keyframes youtube-enter {
+    from { opacity: 0; transform: translateY(10px) scale(.96); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes youtube-backdrop { from { opacity: 0; } }
+}
 .setting { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); cursor: pointer; }
 .setting input { flex: none; margin: 3px 0 0; accent-color: var(--accent); }
 #message:not(:empty) { margin-bottom: 12px; padding: 10px; border-radius: 8px; background: var(--pending); color: var(--warning); }

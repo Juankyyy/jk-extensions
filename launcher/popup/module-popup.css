@@ -1,3 +1,5 @@
+:root { overflow-x: clip; }
+
 .launcher-back {
   --back-border: #a7b7d4;
   --back-hover: #e4edfb;

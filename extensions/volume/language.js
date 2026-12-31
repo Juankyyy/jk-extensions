@@ -44,13 +44,13 @@ function startLanguage(spanish) {
     const request = ++revision;
     const [local, launcher] = await Promise.all([
       chrome.storage.local.get({ language: "en" }).catch(() => null),
-      chrome.runtime.sendMessage(launcherId, { type: "jk:get-language" }).catch(() => null),
+      chrome.runtime.id === launcherId ? null : chrome.runtime.sendMessage(launcherId, { type: "jk:get-language" }).catch(() => null),
     ]);
     if (request !== revision) return;
 
-    followsLauncher = launcher?.language === "en" || launcher?.language === "es";
+    followsLauncher = chrome.runtime.id === launcherId || launcher?.language === "en" || launcher?.language === "es";
     loading = !followsLauncher && !local;
-    const selected = followsLauncher ? launcher.language : local?.language;
+    const selected = launcher?.language ?? local?.language;
     apply(selected === "es" ? "es" : "en");
     if (status && loading) text(status, "Could not load the language setting.");
     else if (status?.dataset.message === "Could not load the language setting.") text(status, "");

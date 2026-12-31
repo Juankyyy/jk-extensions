@@ -6,7 +6,12 @@ async function startMarkdownViewer(fileUrl) {
       !/^text\/(?:plain|(?:x-)?markdown)$/.test(document.contentType) ||
       original?.tagName !== "PRE" || document.body.childElementCount !== 1) return;
 
+  const bundled = chrome.runtime.id === "djcfkocpgemefcpggkbdpdclbegblcme";
+  const stateKey = "jkModule:markdown";
+  if (bundled && (await chrome.storage.local.get(stateKey).catch(() => ({})))[stateKey] !== true) return;
+
   history.scrollRestoration = "manual";
+  const iconPath = bundled ? "modules/markdown/icons/icon-48.png" : "icons/icon-48.png";
   const documentUrl = new URL(fileUrl);
   documentUrl.search = "";
   documentUrl.hash = "";
@@ -35,7 +40,7 @@ async function startMarkdownViewer(fileUrl) {
     <header id="reader-toolbar" class="jk-toolbar jk-reader-toolbar">
       <div class="jk-toolbar-inner">
         <strong class="jk-brand">
-          <img src="${chrome.runtime.getURL("icons/icon-48.png")}" alt="" width="24" height="24">
+          <img src="${chrome.runtime.getURL(iconPath)}" alt="" width="24" height="24">
           JK Markdown
         </strong>
         <span id="file-name"></span>
@@ -320,6 +325,10 @@ async function startMarkdownViewer(fileUrl) {
   new ResizeObserver(updateToolbarHeight).observe(toolbar);
 
   chrome.storage.onChanged.addListener((changes, area) => {
+    if (bundled && area === "local" && changes[stateKey]?.newValue === false) {
+      location.reload();
+      return;
+    }
     if (area !== "local") return;
     if (changes.showContents) {
       showContents = changes.showContents.newValue !== false;

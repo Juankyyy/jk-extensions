@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "JK Translate",
   "description": "Translate text in the popup with Google Translate or DeepL.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4v7ScHWT1pQcItTZuemsTfS6reL4HyEophIepA/I/4pEptn3rVYpYsnKqUaZP2c8sTYuVWL0xLCiHlFNeURZCgRBAG6EA7lWG5aM5myR/alWRVY4fgi4niZHlCjvpvmmd9EVb/R4IAWaFeNg7KYZ3tx1nS9MdNiPYDmp8+ehyvEI7106jirWcuDz3zm1vVq+8DnfqXa1HM4mrWT1QlN+5B7UD4z+HPmnJLs10LLnGPxoLlN88qUPz8SfMcQ1hdy9excDIxzQEtzjdzcqnuZH0bZzrHGoOILVwdPZsp/foPWpbUipc07zg1KqPWvsxvvq0MFeBnpXjc8p/w/RL9T3zQIDAQAB",
   "permissions": ["storage"],

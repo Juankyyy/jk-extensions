@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "JK Launcher",
-  "version": "0.2.1",
+  "version": "0.3.0",
+  "minimum_chrome_version": "123",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtQ5a5gM1Y78y3xNwiMXsR9780qtw9TsX+/8jSTZqwLOqX5BWWPV6hcRujrSMDVZIwcBdTJJKSalzbQi37hHeZto0xiYWYidGLuv8CSP/fYckaqpaMe2QePY7Y20YPSLJuYXab82lzhh+3Z9iMquUygVmATb954bUgPfIjWLeayvuujLpR7RMf3zG1fnyxZN2HnnTJFE1XvPCKGzTrZyMMnAAcz84PinT7676eyZJWTls98p1kJhHJhoerIUI1KNEO/bKKMLTdn+RMEjNamd0G2zjDpWxns3dhRW4cj+Z63IID5X0QMOXXl+xi/A9krQKdhdIRtAkS5RoROpPMLuJZQIDAQAB",
-  "description": "Discover and manage JK extensions.",
+  "description": "Translate text, preview Markdown, control tab volume, and improve YouTube in one extension.",
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
@@ -18,11 +19,30 @@
     },
     "default_popup": "popup/popup.html"
   },
-  "permissions": ["management", "storage"],
-  "background": { "service_worker": "service-worker.js" },
+  "permissions": ["storage", "scripting", "tabCapture", "offscreen"],
+  "background": { "service_worker": "service-worker.js", "type": "module" },
   "externally_connectable": {
     "ids": ["ehmbjelcplelkiccianbjhacmopccfmf", "goabjegimpnbakimpppjeoggmhihclhb", "jlnolmpmgkbadhhjfgkcdkmhooaelbfd", "ghkijhfcbfhejkmakfjfcgpjhegnolde"]
   },
-  "host_permissions": ["https://api.github.com/"],
-  "optional_permissions": ["downloads"]
+  "host_permissions": [
+    "https://api.github.com/*",
+    "https://github.com/*",
+    "https://release-assets.githubusercontent.com/*",
+    "file:///*"
+  ],
+  "optional_permissions": ["tabs"],
+  "optional_host_permissions": [
+    "https://translate-pa.googleapis.com/*",
+    "https://translate.googleapis.com/*",
+    "https://oneshot-free.www.deepl.com/*",
+    "https://api-free.deepl.com/*",
+    "https://api.deepl.com/*",
+    "https://www.youtube.com/*",
+    "https://youtube.com/*",
+    "https://m.youtube.com/*"
+  ],
+  "web_accessible_resources": [{
+    "resources": ["modules/markdown/icons/icon-48.png"],
+    "matches": ["file:///*"]
+  }]
 }

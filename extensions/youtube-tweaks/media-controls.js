@@ -189,19 +189,44 @@
   });
 
   const settingEvent = 'jk-youtube:media-controls-setting';
-  document.addEventListener(settingEvent, function receiveSetting(event) {
+  const disabledEvent = 'jk-youtube:module-disabled';
+  const videoEvents = ['loadedmetadata', 'play', 'playing', 'pause', 'ended', 'emptied'];
+
+  function teardown() {
+    document.removeEventListener(settingEvent, receiveSetting);
+    document.removeEventListener(disabledEvent, teardown);
+    if (main) {
+      for (const action of actions) setActionHandler.call(session, action, pageHandlers[action]);
+      write(playbackState, pageState);
+      write(metadata, pageMetadata);
+      main = null;
+    }
+    if (session.setActionHandler === interceptHandler) delete session.setActionHandler;
+    if (Object.getOwnPropertyDescriptor(session, 'playbackState')?.set === interceptState) delete session.playbackState;
+    if (Object.getOwnPropertyDescriptor(session, 'metadata')?.set === interceptMetadata) delete session.metadata;
+    if (!enabled) return;
+    enabled = false;
+    observer.disconnect();
+    for (const type of videoEvents) document.removeEventListener(type, onVideoEvent, true);
+    document.removeEventListener('enterpictureinpicture', refresh, true);
+    document.removeEventListener('leavepictureinpicture', refresh, true);
+    window.removeEventListener('yt-navigate-start', onNavigateStart, true);
+    window.removeEventListener('yt-navigate-finish', onNavigateFinish, true);
+    window.removeEventListener('popstate', onNavigateFinish);
+    window.removeEventListener('pageshow', onNavigateFinish);
+  }
+
+  function receiveSetting(event) {
     if (typeof event.detail !== 'boolean') return;
     event.preventDefault();
     document.removeEventListener(settingEvent, receiveSetting);
     if (!event.detail) {
-      if (session.setActionHandler === interceptHandler) delete session.setActionHandler;
-      if (Object.getOwnPropertyDescriptor(session, 'playbackState')?.set === interceptState) delete session.playbackState;
-      if (Object.getOwnPropertyDescriptor(session, 'metadata')?.set === interceptMetadata) delete session.metadata;
+      teardown();
       return;
     }
 
     enabled = true;
-    for (const type of ['loadedmetadata', 'play', 'playing', 'pause', 'ended', 'emptied']) {
+    for (const type of videoEvents) {
       document.addEventListener(type, onVideoEvent, true);
     }
     document.addEventListener('enterpictureinpicture', refresh, true);
@@ -211,6 +236,8 @@
     window.addEventListener('popstate', onNavigateFinish);
     window.addEventListener('pageshow', onNavigateFinish);
     refresh();
-  });
+  }
+  document.addEventListener(settingEvent, receiveSetting);
+  document.addEventListener(disabledEvent, teardown);
   document.dispatchEvent(new Event('jk-youtube:request-media-controls-setting'));
 })();

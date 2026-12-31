@@ -2,6 +2,8 @@
   'use strict';
 
   const channelPath = /^\/(@[^/]+|(?:channel|user|c)\/[^/]+)(?:\/(.*))?$/;
+  const bundled = chrome.runtime.id === 'djcfkocpgemefcpggkbdpdclbegblcme';
+  const stateKey = 'jkModule:youtube-tweaks';
   let enabled = false;
   let ready = false;
   let settingChanged = false;
@@ -30,26 +32,39 @@
   }
 
   // Do not redirect history traversal, including YouTube's subsequent event.
-  window.addEventListener('popstate', () => {
+  function rememberChannel() {
     previousChannel = currentChannel()?.[1] || '';
-  });
+  }
+  window.addEventListener('popstate', rememberChannel);
   window.addEventListener('yt-navigate-finish', openVideos, true);
 
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || !changes.openChannelVideos) return;
+  function onSettingsChange(changes, area) {
+    if (area !== 'local') return;
+    if (bundled && changes[stateKey]?.newValue === false) {
+      settingChanged = true;
+      enabled = false;
+      window.removeEventListener('popstate', rememberChannel);
+      window.removeEventListener('yt-navigate-finish', openVideos, true);
+      chrome.storage.onChanged.removeListener(onSettingsChange);
+      return;
+    }
+    if (!changes.openChannelVideos) return;
     settingChanged = true;
     enabled = changes.openChannelVideos.newValue !== false;
     if (ready && enabled) {
       previousChannel = '';
       openVideos();
     }
-  });
+  }
+  chrome.storage.onChanged.addListener(onSettingsChange);
 
-  chrome.storage.local.get({ openChannelVideos: true }, (settings) => {
+  const defaults = bundled ? { openChannelVideos: true, [stateKey]: false } : { openChannelVideos: true };
+  chrome.storage.local.get(defaults, (settings) => {
     if (chrome.runtime.lastError) {
       console.error('Could not read JK YouTube settings:', chrome.runtime.lastError.message);
       return;
     }
+    if (bundled && !settings[stateKey]) return;
     if (!settingChanged) enabled = settings.openChannelVideos;
     ready = true;
     openVideos();

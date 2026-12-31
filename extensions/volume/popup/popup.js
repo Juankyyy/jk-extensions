@@ -225,7 +225,11 @@ slider.addEventListener("change", () => applyLevel(slider.valueAsNumber, slider)
 reset.addEventListener("click", () => applyLevel(NORMAL_LEVEL, reset));
 settings.addEventListener("click", async () => {
   try {
-    await chrome.runtime.openOptionsPage();
+    if (bundled) {
+      await chrome.tabs.create({ url: chrome.runtime.getURL("modules/volume/options/options.html") });
+    } else {
+      await chrome.runtime.openOptionsPage();
+    }
     window.close();
   } catch {
     showStatus("Could not open settings.", true);
@@ -261,4 +265,10 @@ chrome.runtime.onMessage.addListener((message) => {
   if (message?.target === "volume-popup" && message.type === "refresh") refreshState();
 });
 
-initialize();
+const bundled = chrome.runtime.id === "djcfkocpgemefcpggkbdpdclbegblcme";
+if (bundled) {
+  const { mountModulePopup } = await import(chrome.runtime.getURL("popup/module-popup.js"));
+  if (await mountModulePopup("volume", document.querySelector(".toolbar .brand"))) initialize();
+} else {
+  initialize();
+}

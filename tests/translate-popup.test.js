@@ -9,7 +9,9 @@ const folder = join(__dirname, "../extensions/translate/popup");
 const html = readFileSync(join(folder, "popup.html"), "utf8");
 const messages = readFileSync(join(folder, "messages.js"), "utf8").replace("export const", "const");
 const providers = readFileSync(join(folder, "providers.js"), "utf8").replace(/^export /gm, "");
-const popup = readFileSync(join(folder, "popup.js"), "utf8").replace(/^import[^\n]+\n/gm, "");
+const popup = readFileSync(join(folder, "popup.js"), "utf8")
+  .replace(/^import[^\n]+\n/gm, "")
+  .replace('await import(chrome.runtime.getURL("popup/module-popup.js"))', "globalThis.modulePopup");
 const background = readFileSync(join(folder, "../background.js"), "utf8");
 const workers = new WeakMap();
 const popupUrl = "chrome-extension://test/popup/popup.html";
@@ -172,9 +174,12 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
     throw new Error(`Unexpected URL: ${url}`);
   };
   const context = {
+    location: { hash: overrides.settingsOnly ? "#settings" : "" },
+    modulePopup: { mountModulePopup: async () => true },
     document: {
       documentElement: {},
       querySelectorAll: () => [],
+      querySelector: () => null,
       getElementById: (id) => elements.get(id),
       createElement: () => element(),
       addEventListener() {},
@@ -193,6 +198,7 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
         },
       },
       runtime: {
+        id: overrides.settingsOnly ? "djcfkocpgemefcpggkbdpdclbegblcme" : undefined,
         sendMessage: async (destination) => typeof destination === "object"
           ? sendToWorker(destination)
           : (overrides.launcherLanguage ? { language: overrides.launcherLanguage } : null),
@@ -239,6 +245,19 @@ async function openPopup(settings = {}, overrides = {}, beforeSave = async () =>
     },
   };
 }
+
+test("changing DeepL credentials from launcher settings preserves the session draft", async () => {
+  const draft = { id: "saved", text: "Saved draft" };
+  const session = { translationDraft: draft };
+  const settings = { translationProvider: "deepl", deeplApiSettings: savedDeepL };
+  const { get } = await openPopup(settings, { settingsOnly: true, session });
+  assert.equal(get("translator").hidden, true);
+  assert.equal(get("input").value, "");
+  get("remove-key").listeners.click();
+  await waitFor(() => !Object.hasOwn(settings, "deeplApiSettings"));
+  await settle();
+  assert.deepEqual(session.translationDraft, draft);
+});
 
 async function selectProvider(get, value) {
   const choice = get(`choose-${value}`);

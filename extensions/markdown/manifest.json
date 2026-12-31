@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "JK Markdown",
   "description": "Preview local Markdown files in a GitHub-style viewer.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "minimum_chrome_version": "123",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA5/qEZE+wGgSpEF3LSzVvrHBaTnDXQU+WShIDm69MwJUyj1FX8pIaKVFfkKXZNDILsq660Qkj+aZNBQ3OrDtauquc4MHnQGZzdyMM5jz/LPTGnXskU7Zt9GkxKY4mcTcXiSqMFMKRQfapqK2qQ8GcBjOphRExlK59nNg2tZ9Fj0SJC6l8HRp5lvxIT3Xm4+RKTDSqcG91+RnHRyTA3nAk6KoDps9fvq0LdR9Fk2W48X3ze2jCvLz3d65v1Q/nZG4a6yB2EXIogXf56cwgRcukPpV1zeNWvAbGbXphgWvGiMKrTX7NSaLEJMkkrnD5pzoPCZ3kjNujyAj3e6Nrwmj8aQIDAQAB",
   "permissions": ["storage"],

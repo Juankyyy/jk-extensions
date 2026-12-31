@@ -1,8 +1,11 @@
 "use strict";
 
-chrome.action.onClicked.addListener(() => {
-  chrome.tabs.create({ url: chrome.runtime.getURL("viewer.html") });
-});
+const bundled = chrome.runtime.id === "djcfkocpgemefcpggkbdpdclbegblcme";
+if (!bundled) {
+  chrome.action.onClicked.addListener(() => {
+    chrome.tabs.create({ url: chrome.runtime.getURL("viewer.html") });
+  });
+}
 
 function decodeMarkdownFile(buffer, encoding) {
   const bytes = new Uint8Array(buffer);
@@ -25,6 +28,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   fileUrl.hash = "";
   (async () => {
     try {
+      const stateKey = "jkModule:markdown";
+      if (bundled && (await chrome.storage.local.get(stateKey))[stateKey] !== true) return null;
       const response = await fetch(fileUrl, {
         cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000),
       });

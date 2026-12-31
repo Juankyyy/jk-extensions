@@ -2,16 +2,9 @@
 
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
+const { readFileSync } = require("node:fs");
 const vm = require("node:vm");
-
-test("launcher update controls appear in settings", () => {
-  const html = fs.readFileSync("launcher/popup/popup.html", "utf8");
-  assert.doesNotMatch(html, /Uso de recursos|administrador de tareas/i);
-  const home = html.split('<section id="library"')[0];
-  assert.doesNotMatch(home, /id="(?:launcher-update|check-updates)"/);
-  assert.match(html, /id="settings"[\s\S]*id="launcher-update"[\s\S]*id="check-updates"/);
-});
+const { getModules } = require("../scripts/stage-launcher.cjs");
 
 class Element {
   constructor() {
@@ -19,353 +12,320 @@ class Element {
     this.attributes = {};
     this.dataset = {};
     this.children = [];
-    this.hidden = false;
-    this.open = false;
-    this.textContent = "";
   }
   addEventListener(name, callback) { this.listeners[name] = callback; }
-  dispatch(name) { return this.listeners[name]?.({ currentTarget: this }); }
+  dispatch(name, event) { return this.listeners[name]?.(event); }
   getAttribute(name) { return this.attributes[name]; }
   setAttribute(name, value) { this.attributes[name] = value; }
-  append(...children) { this.children.push(...children); }
-  replaceChildren(...children) { this.children = children; }
-  get childElementCount() { return this.children.length; }
-  get lastElementChild() { return this.children.at(-1); }
-  focus() {}
+  removeAttribute(name) { delete this.attributes[name]; }
+  focus() { this.focused = true; }
   showModal() { this.open = true; }
-  close() { this.open = false; }
+  close() { this.open = false; this.dispatch("close"); }
+  append(...children) { this.children.push(...children); }
+  prepend(...children) { this.children.unshift(...children); }
+  replaceChildren(...children) { this.children = children; }
 }
 
-async function settle() {
-  for (let i = 0; i < 5; i++) await new Promise(setImmediate);
-}
+test("module popups use the header logo to return to their launch section", async () => {
+  const read = readFileSync("launcher/popup/module-popup.js", "utf8");
+  async function mount(hash, settingsOnly, enabled) {
+    const brand = new Element();
+    const logo = new Element();
+    const title = new Element();
+    brand.append(logo, title);
+    brand.querySelector = (selector) => selector === "img" ? logo : null;
+    logo.replaceWith = (replacement) => brand.replaceChildren(replacement, title);
+    const redirects = [];
+    const context = {
+      brand, settingsOnly,
+      location: { hash, replace: (url) => redirects.push(url) },
+      document: { head: new Element(), createElement: () => new Element(), createElementNS: () => new Element() },
+      chrome: {
+        runtime: { getURL: (path) => path },
+        storage: {
+          local: { get: async () => ({ "jkModule:translate": enabled, language: "es" }) },
+          onChanged: { addListener() {} },
+        },
+      },
+    };
+    const opened = await vm.runInNewContext(
+      `${read.replace("export ", "")}\nmountModulePopup("translate", brand, { settingsOnly })`, context,
+    );
+    return { opened, brand, back: brand.children[0], logo, redirects };
+  }
+  const fromHome = await mount("#home", false, true);
+  assert.equal(fromHome.opened, true);
+  assert.equal(fromHome.back.href, "popup/popup.html");
+  assert.equal(fromHome.back.attributes["aria-label"], "Volver a Inicio");
+  assert.equal(fromHome.brand.children.length, 2);
+  assert.equal(fromHome.back.children[0], fromHome.logo);
+  assert.equal(fromHome.back.children[2].textContent, "Volver a Inicio");
+  const fromSettings = await mount("#settings", true, false);
+  assert.equal(fromSettings.opened, true);
+  assert.equal(fromSettings.back.href, "popup/popup.html#extensions");
+  assert.equal(fromSettings.back.children[2].textContent, "Volver a Extensiones");
+  const disabled = await mount("", false, false);
+  assert.equal(disabled.opened, false);
+  assert.deepEqual(disabled.redirects, ["popup/popup.html#extensions"]);
+});
 
-async function setup({
-  autoUpdates = true, language, failStorage = false, failWrite = false, initialPermission = false,
-  denyPermission = false, catalog = [], installed = [], existingUrl, releases = []
-} = {}) {
+async function setup({ preferences = {}, denyPermission = false, checkLatest = async () => null, hash = "" } = {}) {
+  const modules = getModules();
   const elements = new Map();
   const get = (selector) => {
-    if (!elements.has(selector)) {
-      const element = new Element();
-      if (selector === "#auto-updates" || selector === "#language") element.disabled = true;
-      elements.set(selector, element);
-    }
+    if (!elements.has(selector)) elements.set(selector, new Element());
     return elements.get(selector);
   };
-  const tabs = ["home", "library", "store", "settings"].map((name) => {
-    const tab = new Element();
-    tab.attributes["aria-controls"] = name;
+  const tabs = ["home", "extensions", "settings"].map((name) => {
+    const tab = get(`#${name}-tab`);
+    tab.setAttribute("aria-controls", name);
+    tab.setAttribute("aria-selected", String(name === "home"));
     get(`#${name}`).hidden = name !== "home";
     return tab;
   });
-  tabs[3].dataset.message = "Settings";
-  const navigation = get("nav");
-  navigation.dataset.label = "Sections";
-  let permission = initialPermission;
-  const openedUrls = [];
-  let requests = 0;
-  let networkChecks = 0;
-  let saved = {};
-  const documentElement = { lang: "en" };
-  const chrome = {
-    runtime: { getURL: (path) => path, getManifest: () => ({ version: "0.1.0" }) },
-    tabs: { create: async ({ url }) => { openedUrls.push(url); } },
-    storage: { local: {
-      get: async () => {
-        if (failStorage) throw new Error("Storage unavailable");
-        return { autoUpdates, language };
-      },
-      set: async (value) => {
-        if (failWrite) {
-          failWrite = false;
-          throw new Error("Write failed");
-        }
-        saved = { ...saved, ...value };
-      }
-    } },
-    permissions: {
-      contains: async ({ permissions }) => permissions[0] === "management" || permission,
-      request: async () => { requests++; permission = !denyPermission; return permission; },
-      remove: async () => { permission = false; return true; }
-    },
-    management: { getAll: async () => installed },
-    downloads: { search: async ({ url }) => url === existingUrl ? [{ id: 10, exists: true }] : [] }
-  };
+  const state = { ...preferences };
+  const navigations = [];
+  const openedTabs = [];
+  let checks = 0;
+  const listeners = [];
+  get("#youtube-dialog").querySelector = get;
   const context = vm.createContext({
-    chrome, URL, AbortController,
-    document: {
-      documentElement,
-      querySelector: get,
-      getElementById: (id) => get(`#${id}`),
-      querySelectorAll(selector) {
-        if (selector === '[role="tab"]') return tabs;
-        if (selector === "[data-message]") return [tabs[3]];
-        if (selector === "[data-label]") return [navigation];
-        return [];
+    modules, AbortSignal, fetch() {},
+    Releases: {
+      ...require("../launcher/popup/releases.js"),
+      async checkLatest(...args) {
+        checks++;
+        return checkLatest(...args);
       },
-      createElement: () => new Element()
     },
-    fetch: async (url) => {
-      if (url === "catalog.json") return { ok: true, json: async () => catalog };
-      networkChecks++;
-      return { ok: true, json: async () => releases };
-    }
+    document: {
+      documentElement: {}, querySelector: get,
+      querySelectorAll: (selector) => selector === '[role="tab"]' ? tabs : [],
+      getElementById: (id) => get(`#${id}`),
+      createElement: () => new Element(),
+      createElementNS: () => new Element(),
+    },
+    location: { hash, assign: (url) => navigations.push(url) },
+    chrome: {
+      runtime: {
+        getManifest: () => ({ version: "0.3.0" }), getURL: (page) => page,
+        async sendMessage({ type, id, enabled }) {
+          assert.equal(type, "jk:set-module");
+          await save({ [`jkModule:${id}`]: enabled });
+          return { ok: true };
+        },
+      },
+      storage: {
+        local: {
+          get(defaults, callback) {
+            const values = { ...defaults, ...state };
+            if (callback) callback(values);
+            else return Promise.resolve(values);
+          },
+          async set(value, callback) {
+            await save(value);
+            callback?.();
+          },
+        },
+        onChanged: { addListener(listener) { listeners.push(listener); } },
+      },
+      tabs: { create: async ({ url }) => openedTabs.push(url) },
+      permissions: { request: async () => !denyPermission },
+    },
   });
-  vm.runInContext(fs.readFileSync("launcher/popup/releases.js", "utf8"), context);
-  vm.runInContext(fs.readFileSync("launcher/popup/language.js", "utf8"), context);
-  vm.runInContext(fs.readFileSync("launcher/popup/popup.js", "utf8"), context);
-  await settle();
-  return { get, tabs, context, documentElement, openedUrls, networkChecks: () => networkChecks,
-    requests: () => requests, saved: () => saved.autoUpdates, savedLanguage: () => saved.language };
+
+  async function save(value) {
+    Object.assign(state, value);
+    const changes = Object.fromEntries(Object.entries(value).map(([key, newValue]) => [key, { newValue }]));
+    for (const listener of listeners) listener(changes, "local");
+  }
+
+  const read = (file) => readFileSync(`launcher/popup/${file}`, "utf8");
+  vm.runInContext(read("language.js"), context);
+  vm.runInContext(readFileSync("extensions/youtube-tweaks/options/preferences.js", "utf8"), context);
+  await vm.runInContext(`(async () => {${read("popup.js").split("\n").slice(1).join("\n")}})()`, context);
+  return { get, state, navigations, openedTabs, checks: () => checks };
 }
 
-test("Home opens active JK YouTube settings and lists JK Volume without an action", async () => {
-  const catalog = require("../launcher/catalog.json");
-  const installed = catalog.map(({ id }) => ({ id, enabled: true, optionsUrl: `chrome-extension://${id}/options.html` }));
-  const app = await setup({ catalog, installed, autoUpdates: false, language: "es" });
-  const volume = catalog.find(({ releaseName }) => releaseName === "volume");
-  const youtube = catalog.find(({ releaseName }) => releaseName === "youtube-tweaks");
-  const homeRow = (app, id) => app.get("#home-installed").children.find((row) => row.dataset.id === id);
-  const volumeRow = homeRow(app, volume.id);
-  const youtubeRow = homeRow(app, youtube.id);
-  assert.equal(volumeRow.type, undefined);
-  assert.equal(volumeRow.listeners.click, undefined);
-  assert.equal(youtubeRow.type, "button");
-  assert.equal(youtubeRow.getAttribute("aria-label"), "Abrir los ajustes de JK YouTube");
-  assert.equal(youtubeRow.getAttribute("aria-describedby"), youtubeRow.lastElementChild.lastElementChild.id);
-  await youtubeRow.dispatch("click");
-  const installedYouTube = installed.find(({ id }) => id === youtube.id);
-  assert.deepEqual(app.openedUrls, [installedYouTube.optionsUrl]);
+const cards = (app, list) => app.get(`#${list}-list`).children.filter((element) => element.dataset.module);
+const ids = (app, list) => cards(app, list).map((card) => card.dataset.module);
+const toggle = (card) => card.children[0].children.find((element) => element.attributes.role === "switch");
+const settings = (card) => card.children[0].children.find((element) => element.className === "module-settings");
+const action = (card) => card.children.find((element) => element.className === "actions").children[0];
 
-  installedYouTube.enabled = false;
-  const inactive = await setup({ catalog, installed, autoUpdates: false });
-  const inactiveRow = homeRow(inactive, youtube.id);
-  assert.equal(inactiveRow.listeners.click, undefined);
+test("module switches start disabled, regroup active modules and use their own entry points", async () => {
+  const app = await setup({ preferences: { autoUpdates: false, language: "es" } });
+  assert.equal(app.get("#total-count").textContent, "4");
+  assert.equal(app.get("#active-count").textContent, "0");
+  assert.equal(app.get("#inactive-count").textContent, "4");
+  assert.deepEqual(ids(app, "active"), []);
+  assert.deepEqual(ids(app, "inactive"), ["markdown", "translate", "volume", "youtube-tweaks"]);
+  const translate = toggle(cards(app, "inactive")[1]);
+  assert.equal(translate.attributes["aria-label"], "Activar JK Translate");
+  translate.checked = true;
+  await translate.dispatch("change");
+  assert.equal(app.state["jkModule:translate"], true);
+  assert.deepEqual(ids(app, "active"), ["translate"]);
+  assert.equal(action(cards(app, "active")[0]).textContent, "Traducir texto");
+  await action(cards(app, "active")[0]).dispatch("click");
+  assert.deepEqual(app.navigations, ["modules/translate/popup/popup.html"]);
+
+  const markdown = toggle(cards(app, "inactive")[0]);
+  markdown.checked = true;
+  await markdown.dispatch("change");
+  assert.deepEqual(ids(app, "active"), ["markdown", "translate"]);
+  assert.equal(app.get("#active-count").textContent, "2");
+  assert.equal(app.get("#inactive-count").textContent, "2");
+  await action(cards(app, "active")[0]).dispatch("click");
+  assert.deepEqual(app.openedTabs, ["modules/markdown/viewer.html"]);
+  const disable = toggle(cards(app, "active")[1]);
+  disable.checked = false;
+  await disable.dispatch("change");
+  assert.deepEqual(ids(app, "inactive"), ["translate", "volume", "youtube-tweaks"]);
+  assert.equal(app.get("#active-count").textContent, "1");
+  assert.equal(app.get("#inactive-count").textContent, "3");
 });
 
-test("disabled automatic checks persist and manual checks still work", async () => {
-  const app = await setup({ autoUpdates: false });
-  assert.equal(app.networkChecks(), 0);
-  assert.equal(app.get("#auto-updates").checked, false);
-  app.get("#check-updates").dispatch("click");
-  await settle();
-  assert.equal(app.networkChecks(), 1);
+test("keyboard navigation works across all three tabs", async () => {
+  const app = await setup({ preferences: { autoUpdates: false } });
+  assert.equal(app.get("#home").hidden, false);
+  app.get("#home-tab").dispatch("keydown", { key: "ArrowRight", preventDefault() {} });
+  assert.equal(app.get("#extensions").hidden, false);
+  assert.equal(app.get("#extensions-tab").focused, true);
+  app.get("#extensions-tab").dispatch("keydown", { key: "ArrowRight", preventDefault() {} });
+  assert.equal(app.get("#settings").hidden, false);
+  app.get("#settings-tab").dispatch("keydown", { key: "ArrowRight", preventDefault() {} });
+  assert.equal(app.get("#home").hidden, false);
+
+  const returned = await setup({ preferences: { autoUpdates: false }, hash: "#extensions" });
+  assert.equal(returned.get("#extensions").hidden, false);
+  assert.equal(returned.get("#home").hidden, true);
+});
+
+test("the settings icons open inactive module settings without enabling the modules", async () => {
+  const app = await setup({ preferences: { autoUpdates: false, language: "es" } });
+  const [markdown, translate, volume, youtube] = cards(app, "inactive").map(settings);
+  assert.equal(translate.attributes["aria-label"], "Ajustes de JK Translate");
+  await translate.dispatch("click");
+  assert.deepEqual(app.navigations, ["modules/translate/popup/popup.html#settings"]);
+  await markdown.dispatch("click");
+  await volume.dispatch("click");
+  assert.deepEqual(app.openedTabs, ["modules/markdown/options.html", "modules/volume/options/options.html"]);
+  await youtube.dispatch("click");
+  assert.equal(app.get("#youtube-dialog").open, true);
+  assert.equal(app.get("#open-channel-videos").checked, true);
+  assert.deepEqual(ids(app, "active"), []);
+});
+
+test("the YouTube shortcut opens the same settings dialog and saves existing preferences", async () => {
+  const app = await setup({ preferences: { autoUpdates: false, "jkModule:youtube-tweaks": true, fixMediaControls: false } });
+  const shortcut = app.get("#shortcut-list").children[0].children[0];
+  await shortcut.dispatch("click");
+  const dialog = app.get("#youtube-dialog");
+  assert.equal(dialog.open, true);
+  assert.deepEqual(app.openedTabs, []);
+  const media = app.get("#fix-media-controls");
+  assert.equal(media.checked, false);
+  media.checked = true;
+  media.dispatch("change");
+  assert.equal(app.state.fixMediaControls, true);
+  dialog.close();
+  assert.equal(app.get('[data-control="youtube-tweaks-shortcut"]').focused, true);
+});
+
+test("Home shortcuts show only active modules and open their tools directly", async () => {
+  const app = await setup({ preferences: {
+    autoUpdates: false, language: "es", "jkModule:markdown": true, "jkModule:translate": true,
+  } });
+  const shortcuts = () => app.get("#shortcut-list").children.map((item) => item.children[0]);
+  assert.equal(app.get("#home-shortcuts").hidden, false);
+  const names = ["JK Translate", "JK Markdown"];
+  assert.deepEqual(shortcuts().map((button) => button.attributes["aria-label"]), names);
+  assert.deepEqual(app.get("#shortcut-list").children.map((item) => item.children[1].textContent), names);
+  await shortcuts()[0].dispatch("click");
+  await shortcuts()[1].dispatch("click");
+  assert.deepEqual(app.navigations, ["modules/translate/popup/popup.html#home"]);
+  assert.deepEqual(app.openedTabs, ["modules/markdown/viewer.html"]);
+
+  for (const id of ["translate", "markdown"]) {
+    const control = toggle(cards(app, "active").find((card) => card.dataset.module === id));
+    control.checked = false;
+    await control.dispatch("change");
+  }
+  assert.deepEqual(shortcuts(), []);
+  assert.equal(app.get("#home-shortcuts").hidden, true);
+});
+
+test("declining access does not activate a module", async () => {
+  const app = await setup({ preferences: { autoUpdates: false }, denyPermission: true });
+  const volume = toggle(cards(app, "inactive")[2]);
+  volume.checked = true;
+  await volume.dispatch("change");
+  assert.deepEqual(ids(app, "active"), []);
+  assert.equal(toggle(cards(app, "inactive")[2]).checked, false);
+  assert.equal(app.get("#message").textContent, "Permission was not granted.");
+});
+
+test("the Features button opens a localized dialog for an inactive module", async () => {
+  const app = await setup({ preferences: { autoUpdates: false, language: "es" } });
+  const features = action(cards(app, "inactive")[0]);
+  assert.equal(features.textContent, "Funciones");
+  assert.equal(features.attributes["aria-haspopup"], "dialog");
+  features.dispatch("click");
+  assert.equal(app.get("#features-dialog").open, true);
+  assert.equal(app.get("#features-title").textContent, "Funciones de JK Markdown");
+  assert.match(app.get("#features-list").children[0].textContent, /Markdown/);
+  app.get("#features-dialog").close();
+  assert.equal(app.get('[data-control="markdown-features"]').focused, true);
+});
+
+test("manual checks work with automatic checks off and reuse a single launcher download", async () => {
+  const app = await setup({
+    preferences: { autoUpdates: false },
+    checkLatest: async () => ({
+      version: "0.3.1", modules: { translate: "0.1.2" }, downloadUrl: "https://example.test/launcher.zip",
+    }),
+  });
+  assert.equal(app.checks(), 0);
+  await app.get("#check-updates").dispatch("click");
+  assert.equal(app.checks(), 1);
+  const translate = cards(app, "inactive")[1];
+  assert.ok(translate.children.some((element) => element.textContent === "Version 0.1.2 in the launcher update"));
+  assert.equal(app.get("#download-update").href, "https://example.test/launcher.zip");
   const input = app.get("#auto-updates");
   input.checked = true;
   await input.dispatch("change");
-  assert.equal(app.saved(), true);
-  input.checked = false;
-  await input.dispatch("change");
-  assert.equal(app.saved(), false);
-  assert.equal(app.networkChecks(), 1);
+  assert.equal(app.state.autoUpdates, true);
 });
 
-test("automatic checks are enabled by default and fail closed if storage fails", async () => {
-  const normal = await setup();
-  assert.equal(normal.networkChecks(), 1);
-  const failed = await setup({ failStorage: true });
-  assert.equal(failed.networkChecks(), 0);
-  assert.equal(failed.get("#auto-updates").disabled, true);
-  assert.match(failed.get("#message").textContent, /settings/);
-});
-
-test("downloads permission is optional and requested only on approval", async () => {
-  const app = await setup({ autoUpdates: false });
-  app.tabs[1].dispatch("click");
-  assert.equal(app.get("#downloads-dialog").open, false);
-  app.tabs[2].dispatch("click");
-  assert.equal(app.get("#downloads-dialog").open, false);
-  assert.equal(app.requests(), 0);
-  app.tabs[3].dispatch("click");
-  app.get("#downloads-button").dispatch("click");
-  assert.equal(app.get("#downloads-dialog").open, true);
-  app.get("#downloads-dismiss").dispatch("click");
-  assert.equal(app.get("#downloads-dialog").open, false);
-  app.tabs[0].dispatch("click");
-  app.tabs[3].dispatch("click");
-  assert.equal(app.get("#downloads-dialog").open, false);
-  app.get("#downloads-button").dispatch("click");
-  assert.equal(app.get("#downloads-dialog").open, true);
-  app.get("#downloads-allow").dispatch("click");
-  await settle();
-  assert.equal(app.requests(), 1);
-  assert.match(app.get("#downloads-button").textContent, /Disable/);
-  app.get("#downloads-button").dispatch("click");
-  await settle();
-  assert.match(app.get("#downloads-button").textContent, /Enable/);
-});
-
-test("a successful retry clears a storage error", async () => {
-  const app = await setup({ autoUpdates: true, failWrite: true });
-  const input = app.get("#auto-updates");
-  input.checked = false;
-  await input.dispatch("change");
-  assert.equal(input.checked, true);
-  assert.match(app.get("#message").textContent, /save/);
-  input.checked = false;
-  await input.dispatch("change");
-  assert.equal(app.saved(), false);
-  assert.equal(app.get("#message").textContent, "");
-});
-
-test("a manually dismissed dialog does not reopen automatically", async () => {
-  const app = await setup({ autoUpdates: false, initialPermission: true });
-  app.tabs[3].dispatch("click");
-  app.get("#downloads-button").dispatch("click");
-  await settle();
-  app.get("#downloads-button").dispatch("click");
-  app.get("#downloads-dismiss").dispatch("click");
-  app.tabs[0].dispatch("click");
-  app.tabs[3].dispatch("click");
-  assert.equal(app.get("#downloads-dialog").open, false);
-});
-
-test("denied download permission leaves the store and library usable", async () => {
-  const app = await setup({ autoUpdates: false, denyPermission: true });
-  app.tabs[3].dispatch("click");
-  app.get("#downloads-button").dispatch("click");
-  app.get("#downloads-allow").dispatch("click");
-  await settle();
-  assert.equal(app.requests(), 1);
-  app.tabs[2].dispatch("click");
-  assert.equal(app.get("#store").hidden, false);
-  app.tabs[1].dispatch("click");
-  assert.equal(app.get("#library").hidden, false);
-  assert.match(app.get("#message").textContent, /not granted/i);
-  assert.match(app.get("#downloads-button").textContent, /Enable/);
-});
-
-test("download tracking appears only under launcher permissions", () => {
-  const html = fs.readFileSync("launcher/popup/popup.html", "utf8");
-  const beforeSettings = html.split('<section id="settings"')[0];
-  assert.doesNotMatch(beforeSettings, /id="downloads-button"/);
-  assert.match(html, /id="permissions-title"[\s\S]*id="downloads-button"/);
-});
-
-function findText(element, text) {
-  if (element.textContent === text) return element;
-  for (const child of element.children) {
-    const found = findText(child, text);
-    if (found) return found;
-  }
-}
-
-test("the store distinguishes available, downloaded and installed extensions", async () => {
-  const [entry] = require("../launcher/catalog.json");
-  const defaults = { autoUpdates: false, catalog: [entry], initialPermission: true };
-  const available = await setup(defaults);
-  assert.ok(findText(available.get("#store-list"), "Download ZIP"));
-  assert.ok(findText(available.get("#library-list"), "Browse store"));
-
-  const downloaded = await setup({ ...defaults, existingUrl: entry.downloadUrl });
-  const store = downloaded.get("#store-list");
-  assert.ok(findText(store, "Ready to install."));
-  assert.equal(findText(store, "Download ZIP"), undefined);
-  assert.equal(findText(downloaded.get("#library-list"), "Browse store"), undefined);
-  downloaded.tabs[2].dispatch("click");
-  findText(store, "How to install").dispatch("click");
-  assert.equal(downloaded.get("#installation").open, true);
-  assert.equal(downloaded.get("#store").hidden, false);
-
-  const installed = await setup({
-    ...defaults, existingUrl: entry.downloadUrl, installed: [{ id: entry.id, enabled: false, version: entry.version }]
+test("a card icon shares its check with other cards and Settings and reports results under the version", async () => {
+  let finish;
+  const reply = new Promise((resolve) => { finish = resolve; });
+  const app = await setup({ preferences: { autoUpdates: false, language: "es" }, checkLatest: () => reply });
+  let [markdown, translate] = cards(app, "inactive");
+  const versionCheck = (card) => card.children.find((element) => element.className.includes("version-row")).children[1];
+  const check = versionCheck(markdown);
+  assert.equal(check.textContent, "");
+  assert.equal(check.attributes["aria-label"], "Comprobar actualización de JK Markdown");
+  const checking = check.dispatch("click");
+  assert.equal(check.attributes["aria-disabled"], "true");
+  await versionCheck(translate).dispatch("click");
+  await app.get("#check-updates").dispatch("click");
+  assert.equal(app.checks(), 1);
+  const preference = app.get("#auto-updates");
+  preference.checked = true;
+  await preference.dispatch("change");
+  [markdown, translate] = cards(app, "inactive");
+  assert.notEqual(versionCheck(markdown), check);
+  assert.ok(markdown.children.some((element) => element.attributes["aria-live"] === "polite"));
+  finish({
+    version: "0.3.1", modules: { markdown: "0.1.1", translate: "0.1.2" }, downloadUrl: "https://example.test/launcher.zip",
   });
-  assert.ok(findText(installed.get("#home-installed"), "Inactive"));
-  assert.ok(findText(installed.get("#store-list"), "Installed"));
-  assert.ok(findText(installed.get("#store-list"), "View in My extensions"));
-  assert.equal(findText(installed.get("#store-list"), "Download ZIP"), undefined);
-  findText(installed.get("#library-list"), "Features").dispatch("click");
-  assert.equal(installed.get("#features-dialog").open, true);
-  assert.ok(findText(installed.get("#features-list"), entry.features[0]));
-});
-
-test("an unreleased extension is recognized locally and only enters the store once a ZIP is published", async () => {
-  const entry = require("../launcher/catalog.json").find(({ releaseName }) => releaseName === "markdown");
-  const defaults = { catalog: [entry], initialPermission: true };
-  const unpacked = await setup({
-    ...defaults, autoUpdates: false, installed: [{ id: entry.id, enabled: true, version: entry.version }]
-  });
-  assert.ok(findText(unpacked.get("#library-list"), entry.name));
-  assert.equal(findText(unpacked.get("#store-list"), entry.name), undefined);
-
-  const filename = `markdown-${entry.version}-chrome.zip`;
-  const url = `https://github.com/Juankyyy/jk-extensions/releases/download/v1.0.0/${filename}`;
-  const published = await setup({
-    ...defaults,
-    releases: [{
-      tag_name: "v1.0.0", draft: false, prerelease: false,
-      assets: [{ name: filename, state: "uploaded", browser_download_url: url }]
-    }]
-  });
-  assert.equal(findText(published.get("#store-list"), "Download ZIP").href, url);
-});
-
-test("a newer ZIP is available in the library when only the older ZIP was downloaded", async () => {
-  const [entry] = require("../launcher/catalog.json");
-  const filename = `${entry.releaseName}-1.0.0-chrome.zip`;
-  const latestUrl = `https://github.com/Juankyyy/jk-extensions/releases/download/v1.0.0/${filename}`;
-  const defaults = {
-    catalog: [entry], initialPermission: true,
-    releases: [{
-      tag_name: "v1.0.0", draft: false, prerelease: false,
-      assets: [{ name: filename, state: "uploaded", browser_download_url: latestUrl }]
-    }]
-  };
-  const older = await setup({ ...defaults, existingUrl: entry.downloadUrl });
-  const store = older.get("#store-list");
-  assert.ok(findText(store, "A newer ZIP is available: 1.0.0"));
-  assert.ok(findText(store, "View in My extensions"));
-  assert.equal(findText(store, "Download newer version"), undefined);
-  assert.equal(findText(older.get("#library-list"), "Download newer version").href, latestUrl);
-
-  const current = await setup({ ...defaults, existingUrl: latestUrl });
-  assert.equal(findText(current.get("#library-list"), "Download newer version"), undefined);
-
-  const unknownVersion = await setup({
-    ...defaults, catalog: [{ ...entry, version: undefined }], existingUrl: entry.downloadUrl
-  });
-  assert.ok(findText(unknownVersion.get("#store-list"), "Latest published version: 1.0.0"));
-  assert.equal(findText(unknownVersion.get("#library-list"), "Download published version").href, latestUrl);
-});
-
-test("changing the launcher language refreshes catalog text without checking the network", async () => {
-  const catalog = require("../launcher/catalog.json");
-  const app = await setup({ autoUpdates: false, catalog });
-  const input = app.get("#language");
-  const storeDescription = () => app.get("#store-list").children[0].children[1].textContent;
-  assert.equal(input.value, "en");
-  assert.equal(storeDescription(), catalog[0].description);
-  assert.equal(app.tabs[3].textContent, "Settings");
-
-  input.value = "es";
-  await input.dispatch("change");
-  assert.equal(app.documentElement.lang, "es");
-  assert.equal(app.savedLanguage(), "es");
-  assert.equal(storeDescription(), catalog[0].es.description);
-  assert.equal(app.tabs[3].textContent, "Ajustes");
-  assert.equal(app.get("nav").getAttribute("aria-label"), "Secciones");
-  assert.equal(app.networkChecks(), 0);
-  assert.equal(app.get("#downloads-status").textContent, "Desactivado");
-  findText(app.get("#store-list"), "Funciones").dispatch("click");
-  assert.equal(app.get("#features-dialog").open, true);
-  assert.ok(findText(app.get("#features-heading"), `Funciones de ${catalog[0].name}`));
-  assert.ok(findText(app.get("#features-list"), catalog[0].es.features[0]));
-
-  const reopened = await setup({ autoUpdates: false, catalog, language: app.savedLanguage() });
-  assert.equal(reopened.documentElement.lang, "es");
-  reopened.get("#language").value = "en";
-  await reopened.get("#language").dispatch("change");
-  assert.equal(reopened.documentElement.lang, "en");
-  assert.equal(reopened.savedLanguage(), "en");
-});
-
-test("a failed language write leaves the previous language in effect", async () => {
-  const app = await setup({ autoUpdates: false, failWrite: true });
-  const input = app.get("#language");
-  input.value = "es";
-  await input.dispatch("change");
-  assert.equal(input.value, "en");
-  assert.equal(app.documentElement.lang, "en");
-  assert.match(app.get("#message").textContent, /Could not save the language setting/);
+  await checking;
+  assert.equal(versionCheck(markdown).attributes["aria-disabled"], "false");
+  assert.ok(markdown.children.some((element) => element.textContent === "Al día"));
+  assert.ok(translate.children.some((element) => element.textContent === "Versión 0.1.2 en la actualización del launcher"));
+  const download = translate.children.find((element) => element.dataset.control === "translate-download");
+  assert.equal(download.hidden, false);
+  assert.equal(download.href, app.get("#download-update").href);
 });

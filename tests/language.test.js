@@ -26,7 +26,7 @@ function runLauncher() {
   let getLanguage;
   let storageChanged;
   let language;
-  vm.runInNewContext(read("launcher/service-worker.js"), {
+  vm.runInNewContext(read("launcher/legacy-language.js"), {
     chrome: {
       runtime: {
         onMessageExternal: { addListener(listener) { getLanguage = listener; } },

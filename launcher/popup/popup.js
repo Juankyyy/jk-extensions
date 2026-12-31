@@ -1,589 +1,446 @@
-"use strict";
+import { modules } from "../bundled-modules.js";
 
-const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
-const message = document.querySelector("#message");
-const retryButton = document.querySelector("#retry");
-const downloadsButton = document.querySelector("#downloads-button");
-const checkUpdatesButton = document.querySelector("#check-updates");
-const autoUpdatesInput = document.querySelector("#auto-updates");
+const installedVersion = chrome.runtime.getManifest().version;
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+const homeTab = document.querySelector("#home-tab");
+const extensionsTab = document.querySelector("#extensions-tab");
+const shortcuts = document.querySelector("#home-shortcuts");
+const shortcutList = document.querySelector("#shortcut-list");
+const totalCount = document.querySelector("#total-count");
+const activeCount = document.querySelector("#active-count");
+const inactiveCount = document.querySelector("#inactive-count");
+const activeList = document.querySelector("#active-list");
+const inactiveList = document.querySelector("#inactive-list");
 const languageInput = document.querySelector("#language");
-const downloadsDialog = document.querySelector("#downloads-dialog");
-const downloadsAllow = document.querySelector("#downloads-allow");
-const downloadsDismiss = document.querySelector("#downloads-dismiss");
+const autoUpdatesInput = document.querySelector("#auto-updates");
+const checkUpdatesButton = document.querySelector("#check-updates");
+const downloadLink = document.querySelector("#download-update");
 const featuresDialog = document.querySelector("#features-dialog");
-const installationDialog = document.querySelector("#installation");
-
-let entries = [];
-let catalogLoaded = false;
-let hasManagement = null;
-let hasDownloads = null;
-let managementKnown = false;
-let downloadsKnown = false;
-let installed = new Map();
-let downloaded = new Map();
-let downloadsRefresh = 0;
-let updates = new Map();
-let checkingUpdates = false;
-let updateController = null;
-let autoUpdates = null;
+const youtubeDialog = document.querySelector("#youtube-dialog");
+const status = document.querySelector("#message");
+const enabledModules = new Set();
+const pending = new Set();
+const moduleUpdates = new Map();
+const updateMessages = {
+  idle: "Updates have not been checked.",
+  checking: "Checking for updates…",
+  error: "Could not check for updates. Try again.",
+};
 let language = "en";
-let notice = "";
+let settingsKnown = false;
+let latest = null;
+let updateState = "idle";
+let updateRequester = null;
+let featuresModule = null;
+let youtubeOpener;
+let youtubeSettingsMounted = false;
+let message = "";
 
 function t(key, values) {
   return translate(language, key, values);
 }
 
+function text(tag, value, className) {
+  const element = document.createElement(tag);
+  element.textContent = value;
+  if (className) element.className = className;
+  return element;
+}
+
 function notify(key = "") {
-  notice = key;
-  message.textContent = t(notice);
+  message = key;
+  status.textContent = t(key);
 }
 
-function applyLanguage(selected) {
-  language = selected === "es" ? "es" : "en";
-  languageInput.value = language;
-  document.documentElement.lang = language;
-  for (const element of document.querySelectorAll("[data-message]")) {
-    element.textContent = t(element.dataset.message);
-  }
-  for (const element of document.querySelectorAll("[data-label]")) {
-    element.setAttribute("aria-label", t(element.dataset.label));
-  }
-  notify(notice);
-}
-
-function selectTab(name, focus = false) {
-  for (const tab of tabs) {
-    const selected = tab.getAttribute("aria-controls") === name;
-    tab.setAttribute("aria-selected", String(selected));
-    tab.tabIndex = selected ? 0 : -1;
-    document.getElementById(tab.getAttribute("aria-controls")).hidden = !selected;
-    if (selected && focus) tab.focus();
+function selectTab(tab) {
+  for (const button of tabs) {
+    const selected = button === tab;
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+    document.getElementById(button.getAttribute("aria-controls")).hidden = !selected;
   }
 }
 
 tabs.forEach((tab, index) => {
-  tab.addEventListener("click", () => selectTab(tab.getAttribute("aria-controls")));
+  tab.addEventListener("click", () => selectTab(tab));
   tab.addEventListener("keydown", (event) => {
     const next = {
       ArrowLeft: (index + tabs.length - 1) % tabs.length,
       ArrowRight: (index + 1) % tabs.length,
       Home: 0,
-      End: tabs.length - 1
+      End: tabs.length - 1,
     }[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    selectTab(tabs[next].getAttribute("aria-controls"), true);
+    selectTab(tabs[next]);
+    tabs[next].focus();
   });
 });
-document.querySelectorAll("[data-go]").forEach((button) => {
-  button.addEventListener("click", () => selectTab(button.dataset.go, true));
+if (location.hash === "#extensions") selectTab(extensionsTab);
+
+function renderFeatures() {
+  const copy = language === "es" ? featuresModule.es : featuresModule;
+  document.querySelector("#features-title").textContent = t("{name} features", featuresModule);
+  document.querySelector("#features-list").replaceChildren(...copy.features.map((feature) => text("li", feature)));
+}
+
+featuresDialog.addEventListener("close", () => {
+  document.querySelector(`[data-control="${featuresModule.id}-features"]`)?.focus();
+  featuresModule = null;
 });
 
-function validCatalogCopy(copy) {
-  return copy && typeof copy.description === "string" && copy.description.trim() &&
-    (copy.features === undefined || (Array.isArray(copy.features) &&
-      copy.features.every((feature) => typeof feature === "string" && feature.trim())));
-}
-
-function validateCatalog(data) {
-  if (!Array.isArray(data)) throw new Error("The catalog must be an array.");
-  const ids = new Set();
-  const urls = new Set();
-  const releaseNames = new Set();
-  return data.map((entry) => {
-    if (!entry || typeof entry.name !== "string" || !entry.name.trim() ||
-        !validCatalogCopy(entry) || !validCatalogCopy(entry.es) ||
-        (entry.features?.length ?? 0) !== (entry.es.features?.length ?? 0) ||
-        typeof entry.id !== "string" || !/^[a-p]{32}$/.test(entry.id) ||
-        typeof entry.releaseName !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.releaseName) ||
-        entry.releaseName === "launcher" || releaseNames.has(entry.releaseName) ||
-        (entry.downloadUrl !== undefined && typeof entry.downloadUrl !== "string") ||
-        (entry.version !== undefined && (typeof entry.version !== "string" || !entry.version.trim()))) {
-      throw new Error("The catalog contains an invalid entry.");
+async function toggleModule(module, control) {
+  const enabled = control.checked;
+  if (!settingsKnown || pending.has(module.id)) {
+    control.checked = enabledModules.has(module.id);
+    return;
+  }
+  pending.add(module.id);
+  control.setAttribute("aria-disabled", "true");
+  notify();
+  try {
+    // Permission requests must begin in the switch's user gesture.
+    if (enabled && module.permissions && !await chrome.permissions.request(module.permissions)) {
+      notify("Permission was not granted.");
+      return;
     }
-    if (ids.has(entry.id)) throw new Error("The catalog contains a duplicate identifier.");
-    if (entry.downloadUrl !== undefined) {
-      const url = new URL(entry.downloadUrl);
-      if (url.protocol !== "https:" || url.hostname !== "github.com" ||
-          url.username || url.password || urls.has(url.href)) {
-        throw new Error("The catalog contains an invalid or duplicate URL.");
-      }
-      urls.add(url.href);
-      entry = { ...entry, downloadUrl: url.href };
+    const result = await chrome.runtime.sendMessage({ type: "jk:set-module", id: module.id, enabled });
+    if (!result?.ok) throw new Error("Could not change the module state.");
+    if (enabled && module.id === "youtube-tweaks") {
+      notify("Reload any open YouTube tabs to apply JK YouTube.");
+    } else if (enabled && module.id === "markdown") {
+      notify("Allow access to file URLs in the browser if prompted, then reopen any Markdown files you want to preview.");
     }
-    ids.add(entry.id);
-    releaseNames.add(entry.releaseName);
-    return entry;
-  });
+  } catch {
+    notify("Could not change the extension state. Try again.");
+  } finally {
+    pending.delete(module.id);
+    renderModules();
+  }
 }
 
-function makeButton(label, handler, primary = false) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = t(label);
-  if (primary) button.className = "primary";
-  button.addEventListener("click", handler);
-  return button;
+function makeVersion(module) {
+  const row = document.createElement("div");
+  row.className = "version-row card-meta";
+  const check = text("button", "", "version-check");
+  check.type = "button";
+  check.dataset.control = `${module.id}-check`;
+  const label = t("Check for updates to {name}", module);
+  check.setAttribute("aria-label", label);
+  const svgNamespace = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(svgNamespace, "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("width", "12");
+  icon.setAttribute("height", "12");
+  icon.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS(svgNamespace, "path");
+  path.setAttribute("d", "M20 11a8 8 0 1 0-2.4 6.7M20 4v7h-7");
+  path.setAttribute("fill", "none");
+  path.setAttribute("stroke", "currentColor");
+  path.setAttribute("stroke-width", "2");
+  path.setAttribute("stroke-linecap", "round");
+  path.setAttribute("stroke-linejoin", "round");
+  icon.append(path);
+  check.append(icon);
+  const tooltip = text("span", label, "version-tooltip");
+  tooltip.setAttribute("aria-hidden", "true");
+  row.append(text("span", t("Installed version: {version}", module)), check, tooltip);
+  const result = text("p", "", "card-meta version-status");
+  const download = text("a", t("Download launcher update"), "button version-download");
+  download.dataset.control = `${module.id}-download`;
+  download.target = "_blank";
+  download.rel = "noopener noreferrer";
+  check.addEventListener("click", () => checkUpdates(module));
+  const controls = { check, result, download };
+  moduleUpdates.set(module, controls);
+  renderModuleUpdate(module, controls);
+  return [row, result, download];
 }
 
-function makeDownload(entry, label = "Download ZIP") {
-  const link = document.createElement("a");
-  link.className = "button primary";
-  link.textContent = t(label);
-  link.href = entry.downloadUrl;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  return link;
+function launcherUpdateAvailable() {
+  return latest && Releases.compareVersions(latest.version, installedVersion) > 0;
 }
 
-function makeText(tag, text, className = "") {
-  const element = document.createElement(tag);
-  element.textContent = text;
-  if (className) element.className = className;
-  return element;
+function renderModuleUpdate(module, { check, result, download }) {
+  const checking = updateState === "checking";
+  const published = latest?.modules[module.id];
+  const newer = published && Releases.compareVersions(published, module.version) > 0;
+  const hasUpdate = updateState === "done" && launcherUpdateAvailable() && newer;
+  let key = updateMessages[updateState];
+  if (updateState === "done") {
+    if (!published) key = "No published version yet.";
+    else if (hasUpdate) key = "Version {version} in the launcher update";
+    else key = newer ? "Latest published version: {version}" : "Up to date";
+  }
+  const message = updateState === "idle" ? "" : t(key, { version: published });
+  if (module === updateRequester) result.setAttribute("aria-live", "polite");
+  else result.removeAttribute("aria-live");
+  if (result.textContent !== message) result.textContent = message;
+  result.className = hasUpdate ? "card-meta version-status update-label" : "card-meta version-status";
+  check.setAttribute("aria-disabled", String(checking));
+  download.hidden = !hasUpdate;
+  if (hasUpdate) download.href = latest.downloadUrl;
+  else download.removeAttribute("href");
 }
 
-function makeIcon(entry, size = 40) {
+youtubeDialog.addEventListener("close", () => {
+  const opener = document.querySelector(`[data-control="${youtubeOpener}"]`);
+  (opener ?? homeTab).focus();
+});
+
+async function openDestination(destination, opener, fromHome = false) {
+  if (destination.dialog) {
+    youtubeOpener = opener.dataset.control;
+    if (!youtubeSettingsMounted) {
+      mountYouTubePreferences(youtubeDialog, (element, key) => {
+        element.dataset.message = key;
+        element.textContent = t(key);
+      });
+      youtubeSettingsMounted = true;
+    }
+    youtubeDialog.showModal();
+    return;
+  }
+  const url = chrome.runtime.getURL(destination.page);
+  if (destination.popup) {
+    location.assign(fromHome ? `${url}#home` : url);
+  } else {
+    try {
+      await chrome.tabs.create({ url });
+    } catch {
+      notify("Could not open the extension. Try again.");
+    }
+  }
+}
+
+function makeModuleIcon(module, size) {
   const icon = document.createElement("img");
   icon.className = "extension-icon";
-  icon.src = chrome.runtime.getURL(`icons/${entry.releaseName}.png`);
-  icon.alt = "";
+  icon.src = chrome.runtime.getURL(module.icon);
   icon.width = size;
   icon.height = size;
+  icon.alt = "";
   return icon;
 }
 
-function emptyList(element, text, action) {
-  const placeholder = makeText("div", "", "empty");
-  placeholder.append(makeText("p", text));
-  if (action) placeholder.append(action);
-  element.replaceChildren(placeholder);
+function makeShortcut(module) {
+  const shortcut = document.createElement("div");
+  shortcut.className = "shortcut";
+  const open = text("button", "", "shortcut-button");
+  open.type = "button";
+  open.dataset.control = `${module.id}-shortcut`;
+  const label = module.name;
+  open.setAttribute("aria-label", label);
+  if (module.action.dialog) open.setAttribute("aria-haspopup", "dialog");
+  open.append(makeModuleIcon(module, 25));
+  open.addEventListener("click", () => openDestination(module.action, open, true));
+  const tooltip = text("span", label, "shortcut-tooltip");
+  tooltip.setAttribute("aria-hidden", "true");
+  shortcut.append(open, tooltip);
+  return shortcut;
 }
 
-async function refreshManagement() {
-  installed = new Map();
-  managementKnown = false;
-  hasManagement = null;
-  hasManagement = await chrome.permissions.contains({ permissions: ["management"] });
-  if (!hasManagement) return;
-  const all = await chrome.management.getAll();
-  installed = new Map(all.map((extension) => [extension.id, extension]));
-  managementKnown = true;
+function makeSettingsButton(module) {
+  const button = text("button", "", "module-settings");
+  button.type = "button";
+  button.dataset.control = `${module.id}-settings`;
+  const label = t("Settings for {name}", module);
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  if (module.settings.dialog) button.setAttribute("aria-haspopup", "dialog");
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("width", "16");
+  icon.setAttribute("height", "16");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("fill", "none");
+  icon.setAttribute("stroke", "currentColor");
+  icon.setAttribute("stroke-width", "1.6");
+  icon.setAttribute("stroke-linejoin", "round");
+  const path = document.createElementNS(icon.namespaceURI, "path");
+  path.setAttribute("d", "M10 3h4l.6 2.6 1.3.7 2.5-.8 2 3.5-1.9 1.8v2.4l1.9 1.8-2 3.5-2.5-.8-1.3.7L14 21h-4l-.6-2.6-1.3-.7-2.5.8-2-3.5 1.9-1.8v-2.4L3.6 9l2-3.5 2.5.8 1.3-.7L10 3Z");
+  const center = document.createElementNS(icon.namespaceURI, "circle");
+  center.setAttribute("cx", "12");
+  center.setAttribute("cy", "12");
+  center.setAttribute("r", "3");
+  icon.append(path, center);
+  button.append(icon);
+  button.addEventListener("click", () => openDestination(module.settings, button));
+  return button;
 }
 
-async function refreshDownloads() {
-  const refresh = ++downloadsRefresh;
-  let granted = null;
-  try {
-    granted = await chrome.permissions.contains({ permissions: ["downloads"] });
-    const results = granted ? await Promise.all(entries.map(async (entry) => {
-      const latest = updates.get(entry.releaseName);
-      const urls = new Set();
-      if (latest?.state === "ok") urls.add(latest.downloadUrl);
-      if (entry.downloadUrl) urls.add(entry.downloadUrl);
-      const matches = await Promise.all(Array.from(urls, async (url) => {
-        const matchesForUrl = await chrome.downloads.search({ url, state: "complete", orderBy: ["-startTime"] });
-        const item = matchesForUrl.find((download) => download.exists);
-        return item && { id: item.id, url };
-      }));
-      return [entry.id, matches.find(Boolean)];
-    })) : [];
-    if (refresh !== downloadsRefresh) return;
-    downloaded = new Map(results.filter(([, item]) => item));
-    downloadsKnown = granted;
-  } catch (error) {
-    if (refresh !== downloadsRefresh) return;
-    downloaded = new Map();
-    downloadsKnown = false;
-    throw error;
-  } finally {
-    if (refresh === downloadsRefresh) hasDownloads = granted;
-  }
-}
-
-async function checkUpdates() {
-  if (checkingUpdates) return;
-  checkingUpdates = true;
-  const controller = new AbortController();
-  updateController = controller;
-  updates = new Map();
-  render();
-  try {
-    const releases = await Releases.fetchAll(fetch, controller.signal);
-    if (controller.signal.aborted) return;
-    for (const name of ["launcher", ...entries.map((entry) => entry.releaseName)]) {
-      updates.set(name, Releases.select(releases, name));
-    }
-  } catch {
-    if (controller.signal.aborted) return;
-    for (const name of ["launcher", ...entries.map((entry) => entry.releaseName)]) {
-      updates.set(name, { state: "error" });
-    }
-  }
-  if (updateController !== controller) return;
-  updateController = null;
-  checkingUpdates = false;
-  try {
-    await refreshDownloads();
-  } catch {
-    // The download status is shown as unchecked.
-  }
-  render();
-}
-
-function updateDescription(result, currentVersion) {
-  if (checkingUpdates) return t("Checking for updates…");
-  if (!result) return t("Updates have not been checked.");
-  if (result.state === "error") return t("Could not check the published version.");
-  if (result.state === "unpublished") return t("No stable release has been published.");
-  const comparison = Releases.compareVersions(result.version, currentVersion);
-  if (comparison === null) return t("Could not compare the installed version.");
-  return t(comparison > 0 ? "Update available: {version}" : "Latest published version: {version}", {
-    version: result.version,
-  });
-}
-
-async function refreshData() {
-  const results = await Promise.allSettled([refreshManagement(), refreshDownloads()]);
-  if (results.some((result) => result.status === "rejected") && !message.textContent) {
-    notify("Could not load all data. Try again.");
-  }
-}
-
-async function setEnabled(entry, enabled, button) {
-  button.disabled = true;
-  notify();
-  let changed = false;
-  try {
-    await chrome.management.setEnabled(entry.id, enabled);
-    changed = true;
-  } catch {
-    notify("Could not change the status. Check the browser’s prompt or restrictions.");
-  }
-  try {
-    await refreshManagement();
-  } catch {
-    managementKnown = false;
-    if (changed) notify("The status changed, but could not be verified. Reopen the launcher.");
-  }
-  render();
-  const card = Array.from(document.querySelectorAll("#library-list .card"))
-    .find((item) => item.dataset.id === entry.id);
-  if (card) card.focus();
-}
-
-async function openSettings(info) {
-  try {
-    await chrome.tabs.create({ url: info.optionsUrl });
-  } catch {
-    notify("Could not open settings. Open the browser’s extension manager and select the extension details.");
-  }
-}
-
-function showFeatures(entry) {
-  const copy = language === "es" ? entry.es : entry;
-  const title = makeText("h2", t("{name} features", { name: entry.name }));
-  title.id = "features-title";
-  document.querySelector("#features-heading").replaceChildren(makeIcon(entry), title);
-  document.querySelector("#features-list").replaceChildren(
-    ...copy.features.map((feature) => makeText("li", feature))
-  );
-  showCardDialog(featuresDialog);
-}
-
-function showInstallation() {
-  showCardDialog(installationDialog);
-}
-
-function showCardDialog(dialog) {
-  const opener = document.activeElement;
-  const card = opener?.closest(".card[data-id]");
-  if (card) {
-    const panelId = card.closest('[role="tabpanel"]').id;
-    dialog.addEventListener("close", () => {
-      if (opener.isConnected) return;
-      const replacement = document.querySelector(`#${panelId} [data-id="${card.dataset.id}"]`);
-      const button = Array.from(replacement?.querySelectorAll("button") ?? [])
-        .find((candidate) => candidate.textContent === opener.textContent);
-      (button ?? replacement ?? document.querySelector(`[aria-controls="${panelId}"]`))?.focus();
-    }, { once: true });
-  }
-  dialog.showModal();
-}
-
-function makeCardHeading(entry, label, state, compact = false) {
-  const heading = document.createElement(compact ? "span" : "div");
-  heading.className = "extension-heading";
-  heading.append(
-    makeIcon(entry, compact ? 32 : 40),
-    makeText(compact ? "span" : "h3", entry.name, "extension-name"),
-    makeText("span", t(label), `status ${state}`)
-  );
-  return heading;
-}
-
-function viewInLibrary(entry) {
-  selectTab("library", true);
-  document.querySelector(`#library-list [data-id="${entry.id}"]`)?.focus();
-}
-
-function makeCard(entry, store = false) {
-  const copy = language === "es" ? entry.es : entry;
-  const info = managementKnown ? installed.get(entry.id) : undefined;
-  const download = downloadsKnown ? downloaded.get(entry.id) : undefined;
+function makeCard(module) {
+  const enabled = enabledModules.has(module.id);
+  const copy = language === "es" ? module.es : module;
   const card = document.createElement("article");
   card.className = "card";
-  card.dataset.id = entry.id;
-  card.tabIndex = -1;
-  const state = info ? (store || info.enabled ? "active" : "inactive") : download ? "pending" : "neutral";
-  const label = info ? (store ? "Installed" : info.enabled ? "Active" : "Inactive")
-    : download ? "ZIP downloaded" : managementKnown ? "Available" : "Not checked";
-  if (store && info) card.className += " owned-card";
-  if (download && !info) card.className += " pending-card";
-  card.append(makeCardHeading(entry, label, state), makeText("p", copy.description, "description"));
-  if (download && !info) {
-    card.append(makeText("p", t(managementKnown ? "Ready to install." : "Installation not checked."), "card-meta"));
-  }
-  const latest = updates.get(entry.releaseName);
-  if (!store && info) {
-    card.append(makeText("p", t("Installed version: {version}", { version: info.version }), "card-meta"));
-  }
-  if (store && !info && !download && latest?.state !== "ok") {
-    const catalogVersion = entry.version ? t("Catalog version: {version}. ", { version: entry.version }) : "";
-    card.append(makeText("p", catalogVersion + t("The catalog download may not be the latest version."), "card-meta"));
-  }
+  const heading = document.createElement("div");
+  heading.className = "extension-heading";
+  const toggle = document.createElement("input");
+  toggle.type = "checkbox";
+  toggle.setAttribute("role", "switch");
+  toggle.setAttribute("aria-label", t("Enable {name}", { name: module.name }));
+  toggle.className = "module-switch";
+  toggle.checked = enabled;
+  toggle.disabled = !settingsKnown;
+  if (pending.has(module.id)) toggle.setAttribute("aria-disabled", "true");
+  toggle.dataset.control = `${module.id}-toggle`;
+  toggle.addEventListener("change", () => toggleModule(module, toggle));
+  heading.append(makeModuleIcon(module, 32), text("h3", module.name, "extension-name"), makeSettingsButton(module), toggle);
+  card.append(heading, text("p", copy.description, "description"));
+  card.append(...makeVersion(module));
   const actions = document.createElement("div");
   actions.className = "actions";
-  const hasUpdate = info && latest?.state === "ok" &&
-    Releases.compareVersions(latest.version, info.version) > 0;
-  const catalogComparison = latest?.state === "ok" && entry.version
-    ? Releases.compareVersions(latest.version, entry.version) : null;
-  const hasPublishedZip = !info && download && latest?.state === "ok" &&
-    download.url !== latest.downloadUrl && (catalogComparison === null || catalogComparison > 0);
-  if (hasUpdate) {
-    card.append(makeText("p", t("Update available: {version}", { version: latest.version }), "card-meta update-label"));
+  if (enabled && !module.action.dialog) {
+    const open = text("button", t(module.action.label), "primary");
+    open.type = "button";
+    open.dataset.control = `${module.id}-open`;
+    open.addEventListener("click", () => openDestination(module.action, open));
+    actions.append(open);
   }
-  if (hasPublishedZip) {
-    const label = catalogComparison > 0 ? "A newer ZIP is available: {version}" : "Latest published version: {version}";
-    card.append(makeText("p", t(label, { version: latest.version }), "card-meta update-label"));
+  if (copy.features?.length) {
+    const features = text("button", t("Features"));
+    features.type = "button";
+    features.dataset.control = `${module.id}-features`;
+    features.setAttribute("aria-haspopup", "dialog");
+    features.addEventListener("click", () => {
+      featuresModule = module;
+      renderFeatures();
+      featuresDialog.showModal();
+    });
+    actions.append(features);
   }
-  if (!store && info) {
-    if (info.enabled && info.optionsUrl) actions.append(makeButton("Settings", () => openSettings(info), true));
-    if (info.enabled && info.mayDisable) actions.append(makeButton("Disable", (event) => setEnabled(entry, false, event.currentTarget)));
-    if (!info.enabled && info.mayEnable !== false) actions.append(makeButton("Enable", (event) => setEnabled(entry, true, event.currentTarget), true));
-    if (hasUpdate && download?.url !== latest.downloadUrl) actions.append(makeDownload(latest, "Download update"));
-    if (hasUpdate || download) actions.append(makeButton("How to install", showInstallation));
-  }
-  if (!store && download) {
-    actions.append(makeButton("Show in folder", () => chrome.downloads.show(download.id)));
-    if (!info) actions.append(makeButton("How to install", showInstallation, true));
-    if (hasPublishedZip) {
-      actions.append(makeDownload(latest, catalogComparison > 0 ? "Download newer version" : "Download published version"));
-    }
-  }
-  if (store) {
-    if (info) {
-      actions.append(makeButton("View in My extensions", () => viewInLibrary(entry)));
-    } else {
-      if (!download) actions.append(makeDownload(latest?.state === "ok" ? latest : entry));
-      actions.append(makeButton("How to install", showInstallation, Boolean(download)));
-      if (hasPublishedZip) actions.append(makeButton("View in My extensions", () => viewInLibrary(entry)));
-    }
-  }
-  if (copy.features?.length) actions.append(makeButton("Features", () => showFeatures(entry)));
-  if (actions.childElementCount) card.append(actions);
+  if ((enabled && !module.action.dialog) || copy.features?.length) card.append(actions);
   return card;
 }
 
-function render() {
-  const sortedEntries = [...entries].sort((a, b) => a.name.localeCompare(b.name, language));
-  const launcherUpdate = document.querySelector("#launcher-update");
-  const latestLauncher = updates.get("launcher");
-  const launcherVersion = chrome.runtime.getManifest().version;
-  launcherUpdate.replaceChildren(
-    makeText("p", t("Installed version: {version}", { version: launcherVersion }), "description"),
-    makeText("p", updateDescription(latestLauncher, launcherVersion), "description")
+function renderModules() {
+  totalCount.textContent = String(modules.length);
+  activeCount.textContent = settingsKnown ? String(enabledModules.size) : "—";
+  inactiveCount.textContent = settingsKnown ? String(modules.length - enabledModules.size) : "—";
+  const focused = document.activeElement?.dataset.control;
+  moduleUpdates.clear();
+  activeList.replaceChildren();
+  inactiveList.replaceChildren();
+  const sorted = [...modules].sort((a, b) => a.name.localeCompare(b.name, language));
+  const active = sorted.filter(({ id }) => enabledModules.has(id));
+  const translateFirst = active.findIndex(({ id }) => id === "translate");
+  if (translateFirst > 0) active.unshift(...active.splice(translateFirst, 1));
+  shortcutList.replaceChildren(...active.map(makeShortcut));
+  shortcuts.hidden = active.length === 0;
+  for (const module of sorted) {
+    const card = makeCard(module);
+    card.dataset.module = module.id;
+    (enabledModules.has(module.id) ? activeList : inactiveList).append(card);
+  }
+  if (settingsKnown && !enabledModules.size) {
+    activeList.append(text("p", t("No active extensions. Turn one on below to get started."), "muted"));
+  }
+  if (settingsKnown && enabledModules.size === modules.length) {
+    inactiveList.append(text("p", t("All extensions are active."), "muted"));
+  }
+  if (focused) {
+    const replacement = document.querySelector(`[data-control="${focused}"]`);
+    if (replacement) replacement.focus();
+    else if (focused.endsWith("-shortcut")) homeTab.focus();
+  }
+}
+
+function renderUpdates() {
+  const hasUpdate = updateState === "done" && launcherUpdateAvailable();
+  let key = updateMessages[updateState];
+  if (updateState === "done") {
+    if (!latest) key = "No stable all-in-one release has been published.";
+    else key = hasUpdate ? "Launcher update available: {version}" : "JK Launcher is up to date.";
+  }
+  document.querySelector("#launcher-update").replaceChildren(
+    text("p", t("Installed version: {version}", { version: installedVersion }), "description"),
+    text("p", t(key, { version: latest?.version }), "card-meta"),
   );
-  if (latestLauncher?.state === "ok" && Releases.compareVersions(latestLauncher.version, launcherVersion) > 0) {
-    const actions = document.createElement("div");
-    actions.className = "actions";
-    actions.append(makeDownload(latestLauncher), makeButton("How to install", showInstallation));
-    launcherUpdate.append(actions);
-  }
-  checkUpdatesButton.disabled = checkingUpdates;
-  checkUpdatesButton.textContent = t(checkingUpdates ? "Checking…" : "Check for updates");
-  const knownEntries = managementKnown ? sortedEntries.filter((entry) => installed.has(entry.id)) : [];
-  document.querySelector("#available-count").textContent = catalogLoaded ? entries.length : "—";
-  document.querySelector("#installed-count").textContent = catalogLoaded && managementKnown ? knownEntries.length : "—";
-  document.querySelector("#active-count").textContent = catalogLoaded && managementKnown ? knownEntries.filter((entry) => installed.get(entry.id).enabled).length : "—";
-  document.querySelector("#disabled-count").textContent = catalogLoaded && managementKnown ? knownEntries.filter((entry) => !installed.get(entry.id).enabled).length : "—";
-  const home = document.querySelector("#home-installed");
-  home.replaceChildren();
-  if (!catalogLoaded) emptyList(home, t("Could not read the catalog."));
-  else if (!managementKnown) emptyList(home, t("Could not check installed extensions. Reopen the launcher to try again."));
-  else if (!knownEntries.length) emptyList(home, t("No project extensions are installed."));
-  else knownEntries.forEach((entry) => {
-    const info = installed.get(entry.id);
-    const canOpenSettings = entry.releaseName === "youtube-tweaks" && info.enabled && info.optionsUrl;
-    const row = document.createElement(canOpenSettings ? "button" : "div");
-    row.className = "card compact-card";
-    row.dataset.id = entry.id;
-    if (canOpenSettings) {
-      row.type = "button";
-      row.setAttribute("aria-label", t("Open {name} settings", { name: entry.name }));
-      row.setAttribute("aria-describedby", `home-status-${entry.id}`);
-      row.addEventListener("click", () => openSettings(info));
-    }
-    const heading = makeCardHeading(entry, info.enabled ? "Active" : "Inactive", info.enabled ? "active" : "inactive", true);
-    heading.lastElementChild.id = `home-status-${entry.id}`;
-    row.append(heading);
-    home.append(row);
-  });
-
-  const library = document.querySelector("#library-list");
-  library.replaceChildren();
-  const libraryEntries = sortedEntries.filter((entry) =>
-    (managementKnown && installed.has(entry.id)) || (downloadsKnown && downloaded.has(entry.id)));
-  if (!catalogLoaded) emptyList(library, t("Could not read the catalog."));
-  else if (!entries.length) emptyList(library, t("The catalog has no extensions yet."));
-  else if (!libraryEntries.length) {
-    const text = t(managementKnown && downloadsKnown
-      ? "You have no installed extensions or downloaded ZIP files yet."
-      : "No extensions were found in the available data.");
-    emptyList(library, text, makeButton("Browse store", () => selectTab("store", true), true));
-  }
-  else libraryEntries.forEach((entry) => library.append(makeCard(entry)));
-  if (entries.length && !managementKnown) library.append(makeText("p", t("Installations have not been checked. Reopen the launcher to try again."), "muted"));
-  if (entries.length && !downloadsKnown) library.append(makeText("p", t(hasDownloads === false
-    ? "Download tracking is off. You can enable it in Settings → Permissions."
-    : "Downloads have not been checked. Review Settings → Permissions."), "muted"));
-
-  const store = document.querySelector("#store-list");
-  const storeEntries = sortedEntries.filter((entry) =>
-    entry.downloadUrl || updates.get(entry.releaseName)?.state === "ok");
-  store.replaceChildren();
-  if (!catalogLoaded) emptyList(store, t("Could not load the catalog."));
-  else if (!storeEntries.length) emptyList(store, t("No extensions are available yet."));
-  else storeEntries.forEach((entry) => store.append(makeCard(entry, true)));
-  downloadsButton.textContent = t(hasDownloads === null ? "Check permission"
-    : hasDownloads ? "Disable download tracking" : "Enable download tracking");
-  const downloadsStatus = document.querySelector("#downloads-status");
-  downloadsStatus.textContent = t(hasDownloads === null ? "Not checked" : hasDownloads ? "On" : "Off");
-  downloadsStatus.className = `status ${hasDownloads ? "active" : "neutral"}`;
+  downloadLink.hidden = !hasUpdate;
+  document.querySelector("#update-help").hidden = !hasUpdate;
+  if (hasUpdate) downloadLink.href = latest.downloadUrl;
+  else downloadLink.removeAttribute("href");
+  for (const [module, controls] of moduleUpdates) renderModuleUpdate(module, controls);
 }
 
-async function changeDownloadsPermission(button) {
-  button.disabled = true;
-  notify();
+async function checkUpdates(module = null) {
+  if (updateState === "checking") return;
+  updateRequester = module;
+  checkUpdatesButton.disabled = true;
+  updateState = "checking";
+  renderUpdates();
   try {
-    const granted = hasDownloads;
-    if (granted === null) {
-      await refreshData();
-      render();
-      return;
-    }
-    const changed = granted
-      ? await chrome.permissions.remove({ permissions: ["downloads"] })
-      : await chrome.permissions.request({ permissions: ["downloads"] });
-    if (!changed) notify(granted ? "Could not remove the permission." : "Permission was not granted.");
-    await refreshData();
-    render();
+    latest = await Releases.checkLatest(fetch, installedVersion, modules.map(({ id }) => id), AbortSignal.timeout(12000));
+    updateState = "done";
   } catch {
-    notify("Could not change the permission. Try again.");
-    await refreshData();
-    render();
+    latest = null;
+    updateState = "error";
   } finally {
-    button.disabled = false;
+    checkUpdatesButton.disabled = false;
+    renderUpdates();
   }
 }
 
-downloadsButton.addEventListener("click", () => {
-  if (hasDownloads === false) {
-    downloadsDialog.showModal();
-  } else {
-    changeDownloadsPermission(downloadsButton);
-  }
-});
-downloadsAllow.addEventListener("click", () => {
-  downloadsDialog.close();
-  changeDownloadsPermission(downloadsButton);
-});
-downloadsDismiss.addEventListener("click", () => downloadsDialog.close());
-checkUpdatesButton.addEventListener("click", checkUpdates);
-document.querySelector("#installation-help").addEventListener("click", showInstallation);
-
-async function loadPreferences() {
-  try {
-    const result = await chrome.storage.local.get({ autoUpdates: true, language: "en" });
-    autoUpdates = result.autoUpdates !== false;
-    autoUpdatesInput.checked = autoUpdates;
-    autoUpdatesInput.disabled = false;
-    applyLanguage(result.language);
-    languageInput.disabled = false;
-  } catch {
-    autoUpdates = null;
-    notify("Could not load settings. Reopen the launcher.");
-  }
+function applyLanguage(next) {
+  language = next === "es" ? "es" : "en";
+  document.documentElement.lang = language;
+  languageInput.value = language;
+  document.querySelectorAll("[data-message]").forEach((element) => { element.textContent = t(element.dataset.message); });
+  document.querySelectorAll("[data-label]").forEach((element) => { element.setAttribute("aria-label", t(element.dataset.label)); });
+  notify(message);
+  if (featuresModule) renderFeatures();
+  renderUpdates();
 }
 
-autoUpdatesInput.addEventListener("change", async () => {
-  const previous = autoUpdates;
-  const next = autoUpdatesInput.checked;
-  autoUpdatesInput.disabled = true;
-  notify();
-  try {
-    await chrome.storage.local.set({ autoUpdates: next });
-    autoUpdates = next;
-    if (!next) {
-      updateController?.abort();
-      updateController = null;
-      checkingUpdates = false;
-      updates = new Map();
-      render();
-    }
-  } catch {
-    autoUpdatesInput.checked = previous;
-    notify("Could not save the update setting.");
-  } finally {
-    autoUpdatesInput.disabled = false;
+function setEnabled(id, enabled) {
+  if (enabled) enabledModules.add(id);
+  else enabledModules.delete(id);
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (changes.language) applyLanguage(changes.language.newValue);
+  if (changes.autoUpdates) autoUpdatesInput.checked = changes.autoUpdates.newValue !== false;
+  for (const { id, stateKey } of modules) {
+    if (changes[stateKey]) setEnabled(id, changes[stateKey].newValue === true);
   }
+  renderModules();
 });
 
 languageInput.addEventListener("change", async () => {
-  const selected = languageInput.value;
-  if (languageInput.disabled || (selected !== "en" && selected !== "es")) return;
-  languageInput.disabled = true;
-  notify();
+  const previous = language;
   try {
-    await chrome.storage.local.set({ language: selected });
-    applyLanguage(selected);
-    render();
+    await chrome.storage.local.set({ language: languageInput.value });
   } catch {
-    languageInput.value = language;
-    notify("Could not save the language setting.");
-  } finally {
-    languageInput.disabled = false;
+    languageInput.value = previous;
+    notify("Could not save settings. Try again.");
   }
 });
-
-async function load() {
-  retryButton.hidden = true;
-  if (autoUpdates !== null) notify();
+autoUpdatesInput.addEventListener("change", async () => {
   try {
-    const response = await fetch(chrome.runtime.getURL("catalog.json"));
-    if (!response.ok) throw new Error("Could not load the catalog.");
-    entries = validateCatalog(await response.json());
-    catalogLoaded = true;
+    await chrome.storage.local.set({ autoUpdates: autoUpdatesInput.checked });
   } catch {
-    entries = [];
-    catalogLoaded = false;
-    retryButton.hidden = false;
-    notify("Could not load the catalog. Try again.");
+    autoUpdatesInput.checked = !autoUpdatesInput.checked;
+    notify("Could not save settings. Try again.");
   }
-  await refreshData();
-  render();
-  if (autoUpdates === true) checkUpdates();
-}
+});
+checkUpdatesButton.addEventListener("click", () => checkUpdates());
 
-retryButton.addEventListener("click", load);
-loadPreferences().then(load);
+try {
+  const preferences = await chrome.storage.local.get({
+    language: "en", autoUpdates: true,
+    ...Object.fromEntries(modules.map(({ stateKey }) => [stateKey, false])),
+  });
+  for (const { id, stateKey } of modules) setEnabled(id, preferences[stateKey] === true);
+  settingsKnown = true;
+  applyLanguage(preferences.language);
+  autoUpdatesInput.checked = preferences.autoUpdates !== false;
+  languageInput.disabled = false;
+  autoUpdatesInput.disabled = false;
+  if (autoUpdatesInput.checked) void checkUpdates();
+} catch {
+  renderUpdates();
+  notify("Could not load settings. Reopen the launcher.");
+}
+renderModules();

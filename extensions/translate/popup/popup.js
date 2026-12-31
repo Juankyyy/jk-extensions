@@ -2,6 +2,7 @@ import { messages } from "./messages.js";
 import { createDirectProviders, deeplApiEndpoints, deeplApiKeyPattern } from "./providers.js";
 
 const launcherId = "djcfkocpgemefcpggkbdpdclbegblcme";
+const settingsOnly = chrome.runtime.id === launcherId && location.hash === "#settings";
 const characterLimit = 5000;
 const translationDelay = 500;
 const spinnerDelay = 150;
@@ -228,11 +229,11 @@ async function refreshLanguage() {
   const request = ++languageRevision;
   const [local, launcher] = await Promise.all([
     chrome.storage.local.get({ language: "en" }).catch(() => null),
-    chrome.runtime.sendMessage(launcherId, { type: "jk:get-language" }).catch(() => null),
+    chrome.runtime.id === launcherId ? null : chrome.runtime.sendMessage(launcherId, { type: "jk:get-language" }).catch(() => null),
   ]);
   if (request !== languageRevision) return;
-  const followsLauncher = ["en", "es"].includes(launcher?.language);
-  language = (followsLauncher ? launcher.language : local?.language) === "es" ? "es" : "en";
+  const followsLauncher = chrome.runtime.id === launcherId || ["en", "es"].includes(launcher?.language);
+  language = (launcher?.language ?? local?.language) === "es" ? "es" : "en";
   displayNames = new Intl.DisplayNames(language, { type: "language" });
   document.documentElement.lang = language;
   for (const element of document.querySelectorAll("[data-message]")) {
@@ -471,6 +472,7 @@ function showLoading() {
 }
 
 function saveDraft(result) {
+  if (settingsOnly) return;
   const current = revision;
   if (!result) draftId = crypto.randomUUID();
   const change = result
@@ -513,7 +515,7 @@ function invalidate(keepLoading = false) {
 }
 
 function canTranslate() {
-  return ready && !savingTranslationSettings && !composing && Boolean(target.value && input.value.trim())
+  return !settingsOnly && ready && !savingTranslationSettings && !composing && Boolean(target.value && input.value.trim())
     && [...input.value].length <= characterLimit;
 }
 
@@ -611,11 +613,11 @@ function showSettings(trigger) {
   settingsTrigger = trigger;
   $("translator").hidden = true;
   openSettings.hidden = true;
-  closeSettings.hidden = false;
+  closeSettings.hidden = settingsOnly;
   $("provider-tools").hidden = true;
   $("settings").hidden = false;
   renderUsage();
-  closeSettings.focus();
+  if (!settingsOnly) closeSettings.focus();
   if (ready && !saving && !account?.languages) void refreshAccount();
   if (ready && !saving) void refreshUsage();
 }
@@ -896,7 +898,9 @@ chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
 window.addEventListener("focus", refreshLanguage);
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area !== "local" || !changes.deeplApiSettings) return;
+  if (area !== "local") return;
+  if (changes.language && chrome.runtime.id === launcherId) void refreshLanguage();
+  if (!changes.deeplApiSettings) return;
   const next = readDeepLSettings(changes.deeplApiSettings.newValue);
   if (pendingAccountWrite !== undefined && sameDeepLSettings(next, pendingAccountWrite)) return;
   if (deeplSettings !== undefined && sameDeepLSettings(next, deeplSettings)) {
@@ -909,59 +913,71 @@ chrome.storage.onChanged.addListener((changes, area) => {
   applyDeepLSettings(next);
 });
 
-show(status, "waitingForText");
-setAccount(null);
-const [, session] = await Promise.all([
-  refreshLanguage(),
-  chrome.runtime.sendMessage({ type: "translationDraft", action: "read" }).catch(() => null),
-]);
-const draft = session?.draft;
-if (typeof draft?.text === "string" && draft.text) {
-  input.value = draft.text;
-  show(status, draft.text.trim() ? "waitingForTranslation" : "waitingForText");
+if (chrome.runtime.id === launcherId) {
+  const { mountModulePopup } = await import(chrome.runtime.getURL("popup/module-popup.js"));
+  if (await mountModulePopup("translate", document.querySelector(".topbar .brand"), { settingsOnly })) {
+    if (settingsOnly) showSettings(openSettings);
+    await initialize();
+  }
+} else {
+  await initialize();
 }
-input.disabled = false;
-if (!session?.ok) show(status, "storage", null, "error");
-try {
-  const stored = await storedSettings();
-  if (Array.isArray(stored.favoriteTranslationLanguages)) {
-    favorites = new Set(stored.favoriteTranslationLanguages.filter((code) => typeof code === "string").map((code) => code.toLowerCase()));
+
+async function initialize() {
+  show(status, "waitingForText");
+  setAccount(null);
+  const [, session] = await Promise.all([
+    refreshLanguage(),
+    settingsOnly ? { ok: true } : chrome.runtime.sendMessage({ type: "translationDraft", action: "read" }).catch(() => null),
+  ]);
+  const draft = session?.draft;
+  if (typeof draft?.text === "string" && draft.text) {
+    input.value = draft.text;
+    show(status, draft.text.trim() ? "waitingForTranslation" : "waitingForText");
   }
-  provider = providerNames.has(stored.translationProvider) ? stored.translationProvider : "google";
-  preferences = stored[preferenceKeys[provider]] ?? {};
-  if (stored.serviceToken) await chrome.storage.local.remove("serviceToken").catch(() => {});
-  if (deeplSettings === undefined) applyDeepLSettings(readDeepLSettings(stored.deeplApiSettings));
-  renderLanguages();
-  updateControls();
-  const result = draft?.result;
-  // DeepL API loads its language list separately; the saved preferences already
-  // tell us whether the cached translation belongs to this setup.
-  if (revision === 0 && result?.provider === provider && typeof result.text === "string"
-      && (provider === "deepl"
-        ? deeplSettings && result.source === (preferences.source || "auto")
-          && (preferences.target ? result.target === preferences.target : result.defaultLanguage === language)
-        : result.source === source.value && result.target === target.value)) {
-    showResult(result.text, typeof result.detected === "string" ? result.detected : "");
+  input.disabled = false;
+  if (!session?.ok) show(status, "storage", null, "error");
+  try {
+    const stored = await storedSettings();
+    if (Array.isArray(stored.favoriteTranslationLanguages)) {
+      favorites = new Set(stored.favoriteTranslationLanguages.filter((code) => typeof code === "string").map((code) => code.toLowerCase()));
+    }
+    provider = providerNames.has(stored.translationProvider) ? stored.translationProvider : "google";
+    preferences = stored[preferenceKeys[provider]] ?? {};
+    if (stored.serviceToken) await chrome.storage.local.remove("serviceToken").catch(() => {});
+    if (deeplSettings === undefined) applyDeepLSettings(readDeepLSettings(stored.deeplApiSettings));
+    renderLanguages();
     updateControls();
-  }
-  await loadProvider(stored);
-  if (revision === 0 && output.value && target.value
-      && (result.source !== source.value || result.target !== target.value)) {
-    output.value = "";
-    attribution.hidden = true;
-    detected = "";
-    renderLanguageLabel(source);
-    show(status, "waitingForTranslation");
-  }
-} catch (error) {
-  renderLanguages();
-  showConnection(error.message, error.retryAfter, "error");
-  report(settingsStatus, error);
-} finally {
-  ready = true;
-  renderUsage();
-  updateControls();
-  if ((!account && provider === "deepl" && deeplSettings) || (!$("settings").hidden && provider !== "deepl")) {
-    void refreshAccount();
+    const result = draft?.result;
+    // DeepL API loads its language list separately; the saved preferences already
+    // tell us whether the cached translation belongs to this setup.
+    if (revision === 0 && result?.provider === provider && typeof result.text === "string"
+        && (provider === "deepl"
+          ? deeplSettings && result.source === (preferences.source || "auto")
+            && (preferences.target ? result.target === preferences.target : result.defaultLanguage === language)
+          : result.source === source.value && result.target === target.value)) {
+      showResult(result.text, typeof result.detected === "string" ? result.detected : "");
+      updateControls();
+    }
+    await loadProvider(stored);
+    if (revision === 0 && output.value && target.value
+        && (result.source !== source.value || result.target !== target.value)) {
+      output.value = "";
+      attribution.hidden = true;
+      detected = "";
+      renderLanguageLabel(source);
+      show(status, "waitingForTranslation");
+    }
+  } catch (error) {
+    renderLanguages();
+    showConnection(error.message, error.retryAfter, "error");
+    report(settingsStatus, error);
+  } finally {
+    ready = true;
+    renderUsage();
+    updateControls();
+    if ((!account && provider === "deepl" && deeplSettings) || (!$("settings").hidden && provider !== "deepl")) {
+      void refreshAccount();
+    }
   }
 }

@@ -1,6 +1,8 @@
 import { LIMIT_KEY, NORMAL_LEVEL, readLimit } from "./levels.js";
 
-const audioPage = "audio.html";
+const bundled = chrome.runtime.id === "djcfkocpgemefcpggkbdpdclbegblcme";
+const stateKey = "jkModule:volume";
+const audioPage = bundled ? "modules/volume/audio.html" : "audio.html";
 let pending = Promise.resolve();
 
 // Serialize changes to the audio document, including its creation and teardown.
@@ -8,6 +10,13 @@ function enqueue(task) {
   const result = pending.then(task);
   pending = result.catch(() => {});
   return result;
+}
+
+export function stopVolume(commitDisabled) {
+  return enqueue(async () => {
+    if (await hasAudioDocument()) await chrome.offscreen.closeDocument();
+    await commitDisabled();
+  });
 }
 
 async function hasAudioDocument() {
@@ -74,6 +83,10 @@ chrome.runtime.onMessage.addListener((message, _sender, respond) => {
   if (message?.target !== "volume-worker") return;
 
   enqueue(async () => {
+    if (message.type !== "ended" && bundled &&
+        (await chrome.storage.local.get(stateKey))[stateKey] !== true) {
+      throw new Error("Volume is disabled");
+    }
     switch (message.type) {
       case "state":
         return { limit: await readLimit(), sessions: await getSessions() };

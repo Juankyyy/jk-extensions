@@ -5,105 +5,115 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JK Launcher</title>
   <link rel="stylesheet" href="popup.css">
-  <script src="releases.js" defer></script>
   <script src="language.js" defer></script>
-  <script src="popup.js" defer></script>
+  <script src="releases.js" defer></script>
+  <script src="../modules/youtube-tweaks/options/preferences.js" defer></script>
+  <script type="module" src="popup.js"></script>
 </head>
 <body>
   <header class="header">
-    <img class="logo" src="../icons/icon-128.png" alt="" width="40" height="40">
-    <div><h1>JK Launcher</h1><p class="muted" data-message="Manage your extensions">Manage your extensions</p></div>
+    <img class="logo" src="../icons/icon-48.png" width="40" height="40" alt="">
+    <div>
+      <h1>JK Launcher</h1>
+      <p class="muted" data-message="Tools for everyday browsing">Tools for everyday browsing</p>
+    </div>
   </header>
-  <nav class="tabs" role="tablist" data-label="Sections" aria-label="Sections">
-    <button id="tab-home" role="tab" aria-controls="home" aria-selected="true" type="button" data-message="Home">Home</button>
-    <button id="tab-library" role="tab" aria-controls="library" aria-selected="false" tabindex="-1" type="button" data-message="Extensions">Extensions</button>
-    <button id="tab-store" role="tab" aria-controls="store" aria-selected="false" tabindex="-1" type="button" data-message="Store">Store</button>
-    <button id="tab-settings" role="tab" aria-controls="settings" aria-selected="false" tabindex="-1" type="button" data-message="Settings">Settings</button>
+  <nav class="tabs" role="tablist" aria-label="Sections" data-label="Sections">
+    <button id="home-tab" type="button" role="tab" aria-selected="true" aria-controls="home" data-message="Home">Home</button>
+    <button id="extensions-tab" type="button" role="tab" aria-selected="false" aria-controls="extensions" tabindex="-1" data-message="Extensions">Extensions</button>
+    <button id="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings" tabindex="-1" data-message="Settings">Settings</button>
   </nav>
   <main>
-    <div id="message" role="status" aria-live="polite"></div>
-    <button id="retry" type="button" data-message="Retry" hidden>Retry</button>
-    <section id="home" role="tabpanel" aria-labelledby="tab-home">
-      <h2 data-message="Overview">Overview</h2>
-      <p class="muted" data-message="Your extensions at a glance">Your extensions at a glance</p>
-      <div class="stats">
-        <div class="stat"><span data-message="In the catalog">In the catalog</span><strong id="available-count">—</strong></div>
-        <div class="stat"><span data-message="Installed extensions">Installed extensions</span><strong id="installed-count">—</strong></div>
-        <div class="stat"><span data-message="Enabled">Enabled</span><strong id="active-count">—</strong></div>
-        <div class="stat"><span data-message="Disabled">Disabled</span><strong id="disabled-count">—</strong></div>
-      </div>
-      <div class="section-heading"><h3 data-message="Installed extensions">Installed extensions</h3><button class="text-button" type="button" data-go="library" data-message="View extensions">View extensions</button></div>
-      <div id="home-installed" class="list"></div>
-    </section>
-    <section id="library" role="tabpanel" aria-labelledby="tab-library" hidden>
-      <h2 data-message="My extensions">My extensions</h2>
-      <p class="muted intro" data-message="Manage your extensions and finish installing your downloads.">Manage your extensions and finish installing your downloads.</p>
-      <div id="library-list" class="list"></div>
-    </section>
-    <section id="store" role="tabpanel" aria-labelledby="tab-store" hidden>
-      <div class="section-heading">
-        <h2 data-message="Store">Store</h2>
-        <button id="installation-help" type="button" data-message="How to install">How to install</button>
-      </div>
-      <p class="muted intro" data-message="Discover and download available extensions.">Discover and download available extensions.</p>
-      <div id="store-list" class="list"></div>
-    </section>
-    <section id="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
-      <h2 data-message="Launcher settings">Launcher settings</h2>
-      <p class="muted intro" data-message="Configure your launcher preferences.">Configure your launcher preferences.</p>
-      <div class="list settings-list">
-        <section class="card" aria-labelledby="updates-title">
-          <h3 id="updates-title" data-message="JK Launcher updates">JK Launcher updates</h3>
-          <div id="launcher-update" aria-live="polite"></div>
-          <label class="setting"><input id="auto-updates" type="checkbox" disabled> <strong data-message="Check for updates when opening JK Launcher">Check for updates when opening JK Launcher</strong></label>
-          <p class="description" data-message="Checks GitHub when you open the launcher. You can also check for updates manually at any time.">Checks GitHub when you open the launcher. You can also check for updates manually at any time.</p>
-          <div class="actions"><button id="check-updates" type="button">Check for updates</button></div>
-        </section>
-        <section class="card" aria-labelledby="permissions-title">
-          <h3 id="permissions-title" data-message="Permissions">Permissions</h3>
-          <div class="section-heading permission-heading">
-            <h4 data-message="Download tracking">Download tracking</h4>
-            <span class="status" id="downloads-status" role="status">Not checked</span>
+    <p id="message" role="status"></p>
+    <section id="home" role="tabpanel" aria-labelledby="home-tab">
+      <section aria-labelledby="overview-heading">
+        <h2 id="overview-heading" data-message="Extension overview">Extension overview</h2>
+        <dl class="overview">
+          <div class="card">
+            <dt data-message="Total">Total</dt>
+            <dd id="total-count">—</dd>
           </div>
-          <p class="description" data-message="Optionally checks the browser’s download history for ZIP files from the catalog.">Optionally checks the browser’s download history for ZIP files from the catalog.</p>
-          <div class="actions"><button id="downloads-button" type="button">Check permission</button></div>
-        </section>
-        <section class="card" aria-labelledby="language-title">
-          <div class="section-heading">
-            <h3 id="language-title"><label for="language" data-message="Language">Language</label></h3>
-            <select id="language" aria-describedby="language-description" disabled>
-              <option value="en" lang="en">English</option>
-              <option value="es" lang="es">Español</option>
-            </select>
+          <div class="card">
+            <dt data-message="Active">Active</dt>
+            <dd id="active-count">—</dd>
           </div>
-          <p id="language-description" class="description" data-message="Applies to JK Launcher and all JK extensions that support this setting.">Applies to JK Launcher and all JK extensions that support this setting.</p>
-        </section>
-      </div>
+          <div class="card">
+            <dt data-message="Inactive">Inactive</dt>
+            <dd id="inactive-count">—</dd>
+          </div>
+        </dl>
+      </section>
+      <section id="home-shortcuts" aria-labelledby="shortcuts-heading" hidden>
+        <h2 id="shortcuts-heading" data-message="Shortcuts">Shortcuts</h2>
+        <div id="shortcut-list"></div>
+      </section>
+    </section>
+    <section id="extensions" role="tabpanel" aria-labelledby="extensions-tab" hidden>
+      <section aria-labelledby="active-heading">
+        <h2 id="active-heading" data-message="Active">Active</h2>
+        <div class="list" id="active-list"></div>
+      </section>
+      <section aria-labelledby="inactive-heading">
+        <h2 id="inactive-heading" data-message="Inactive">Inactive</h2>
+        <div class="list" id="inactive-list"></div>
+      </section>
+    </section>
+    <section id="settings" role="tabpanel" aria-labelledby="settings-tab" hidden>
+      <section class="card" aria-labelledby="language-heading">
+        <h2 id="language-heading"><label for="language" data-message="Language">Language</label></h2>
+        <p class="description" data-message="Applies to the launcher and all its extensions.">Applies to the launcher and all its extensions.</p>
+        <select id="language" disabled>
+          <option value="en">English</option>
+          <option value="es">Español</option>
+        </select>
+      </section>
+      <section class="card" aria-labelledby="updates-heading">
+        <h2 id="updates-heading" data-message="Updates">Updates</h2>
+        <div id="launcher-update"></div>
+        <div class="actions">
+          <button type="button" id="check-updates" data-message="Check for updates">Check for updates</button>
+          <a class="button primary" id="download-update" target="_blank" rel="noopener noreferrer" data-message="Download launcher update" hidden>Download launcher update</a>
+        </div>
+        <p id="update-help" class="description" data-message="To update, replace the files in the installed folder with the contents of the ZIP, then select Reload in the browser’s extension manager." hidden>To update, replace the files in the installed folder with the contents of the ZIP, then select Reload in the browser’s extension manager.</p>
+        <label class="setting">
+          <input type="checkbox" id="auto-updates" disabled>
+          <span data-message="Check for updates when opening JK Launcher">Check for updates when opening JK Launcher</span>
+        </label>
+      </section>
+      <section class="card" aria-labelledby="permissions-heading">
+        <h2 id="permissions-heading" data-message="Permissions">Permissions</h2>
+        <p class="description" data-message="Translate, Volume, and YouTube ask for the access they need when you enable them. Markdown uses the browser’s file URL access setting.">Translate, Volume, and YouTube ask for the access they need when you enable them. Markdown uses the browser’s file URL access setting.</p>
+      </section>
     </section>
   </main>
   <dialog id="features-dialog" aria-labelledby="features-title">
-    <div class="dialog-header" id="features-heading"></div>
-    <ul class="dialog-list" id="features-list"></ul>
-    <form method="dialog" class="actions"><button autofocus data-message="Close">Close</button></form>
+    <h2 id="features-title"></h2>
+    <ul id="features-list"></ul>
+    <form class="actions" method="dialog">
+      <button type="submit" data-message="Close" autofocus>Close</button>
+    </form>
   </dialog>
-  <dialog id="installation" aria-labelledby="installation-title">
-    <h2 id="installation-title" data-message="How to install an extension">How to install an extension</h2>
-    <p class="description" data-message="Finish the installation in the browser’s extension manager.">Finish the installation in the browser’s extension manager.</p>
-    <ol class="dialog-list">
-      <li data-message="Download the ZIP if you don’t have it yet and unzip it.">Download the ZIP if you don’t have it yet and unzip it.</li>
-      <li><span data-message="Open the extension manager and turn on">Open the extension manager and turn on</span> <strong data-message="Developer mode">Developer mode</strong>.</li>
-      <li><span data-message="Choose">Choose</span> <strong data-message="Load unpacked">Load unpacked</strong> <span data-message="and select the folder containing">and select the folder containing</span> <code>manifest.json</code>.</li>
-    </ol>
-    <p class="description"><span data-message="To update, replace the files in the installed folder and select">To update, replace the files in the installed folder and select</span> <strong data-message="Reload">Reload</strong> <span data-message="in the extension manager.">in the extension manager.</span></p>
-    <form method="dialog" class="actions"><button autofocus data-message="Close">Close</button></form>
-  </dialog>
-  <dialog id="downloads-dialog" aria-labelledby="downloads-dialog-title" aria-describedby="downloads-dialog-description">
-    <h2 id="downloads-dialog-title" data-message="Download tracking">Download tracking</h2>
-    <p id="downloads-dialog-description" class="description" data-message="The launcher can recognize downloaded ZIP files. The browser will ask to access your download history. You can use the store without granting access and remove it at any time.">The launcher can recognize downloaded ZIP files. The browser will ask to access your download history. You can use the store without granting access and remove it at any time.</p>
-    <div class="actions">
-      <button id="downloads-allow" class="primary" type="button" data-message="Enable tracking">Enable tracking</button>
-      <button id="downloads-dismiss" type="button" data-message="Continue without tracking">Continue without tracking</button>
-    </div>
+  <dialog id="youtube-dialog" aria-labelledby="youtube-dialog-title">
+    <h2 id="youtube-dialog-title" data-message="YouTube settings">YouTube settings</h2>
+    <label class="setting">
+      <input id="open-channel-videos" type="checkbox" aria-labelledby="channel-videos-label" aria-describedby="channel-videos-description" disabled>
+      <span>
+        <strong id="channel-videos-label" data-message="Open channels on the Videos tab">Open channels on the Videos tab</strong>
+        <small id="channel-videos-description" class="muted" data-message="Automatically open the Videos tab when visiting a channel.">Automatically open the Videos tab when visiting a channel.</small>
+      </span>
+    </label>
+    <label class="setting">
+      <input id="fix-media-controls" type="checkbox" aria-labelledby="media-controls-label" aria-describedby="media-controls-description media-controls-reload" disabled>
+      <span>
+        <strong id="media-controls-label" data-message="Fix media controls">Fix media controls</strong>
+        <small id="media-controls-description" class="muted" data-message="Prevent video previews from interfering with media controls.">Prevent video previews from interfering with media controls.</small>
+        <small id="media-controls-reload" class="muted" data-message="Reload your YouTube tabs to apply this change.">Reload your YouTube tabs to apply this change.</small>
+      </span>
+    </label>
+    <p class="youtube-settings-status" role="status"></p>
+    <form class="actions" method="dialog">
+      <button type="submit" data-message="Close" autofocus>Close</button>
+    </form>
   </dialog>
 </body>
 </html>

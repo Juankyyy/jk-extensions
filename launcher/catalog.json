@@ -4,7 +4,6 @@
     "description": "Translate text directly in the popup.",
     "id": "jlnolmpmgkbadhhjfgkcdkmhooaelbfd",
     "releaseName": "translate",
-    "version": "0.1.0",
     "features": [
       "Type or paste text to translate automatically. Detect, search, favorite, and swap languages, or copy the result.",
       "Use Google Translate by default, try DeepL Experimental without a key, or connect directly to DeepL API Free or Pro with your own key and check your account usage.",
@@ -13,19 +12,17 @@
     "es": {
       "description": "Traduce texto directamente en el popup.",
       "features": [
-        "Escribe o pega texto para traducirlo automáticamente. Detecta, busca, marca como favoritos e intercambia idiomas, o copia el resultado.",
-        "Usa Google Translate por defecto, prueba DeepL Experimental sin clave o conéctate directamente a DeepL API Free o Pro con tu clave y consulta el consumo de tu cuenta.",
+        "Escribe o pega texto para traducirlo automáticamente. Detecta, busca, marca como favoritos, intercambia idiomas o copia el resultado.",
+        "Usa Google Translate por defecto, prueba DeepL Experimental sin clave o conecta DeepL API Free o Pro con tu propia clave y consulta el consumo de tu cuenta.",
         "Escribe y lee textos largos en un popup más amplio que recuerda el borrador y la traducción durante la sesión del navegador."
       ]
-    },
-    "downloadUrl": "https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/translate-0.1.0-chrome.zip"
+    }
   },
   {
     "name": "JK Volume",
     "description": "Adjust the volume of each tab.",
     "id": "ehmbjelcplelkiccianbjhacmopccfmf",
     "releaseName": "volume",
-    "version": "0.1.2",
     "features": [
       "Adjust each tab’s volume from 0% to 600% and reset it to 100%.",
       "See tabs that are playing audio or have active adjustments, and configure the maximum volume."
@@ -36,34 +33,30 @@
         "Ajusta el volumen de cada pestaña entre el 0 % y el 600 % y restáuralo al 100 %.",
         "Consulta las pestañas con audio o con ajustes activos y configura el límite máximo."
       ]
-    },
-    "downloadUrl": "https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/volume-0.1.2-chrome.zip"
+    }
   },
   {
     "name": "JK YouTube",
     "description": "Lightweight improvements for YouTube.",
     "id": "goabjegimpnbakimpppjeoggmhihclhb",
     "releaseName": "youtube-tweaks",
-    "version": "0.1.3",
     "features": [
       "Open channels on the Videos tab by default. You can return to Home or turn the feature off in Settings.",
-      "In development: keep video previews from interfering with Play and Pause on desktop YouTube."
+      "Keep video previews from interfering with Play and Pause on desktop YouTube."
     ],
     "es": {
       "description": "Mejoras ligeras para YouTube.",
       "features": [
         "Abre los canales en la pestaña Vídeos de forma predeterminada. Puedes volver a Inicio o desactivar la función en Ajustes.",
-        "En desarrollo: evita que las vistas previas interfieran con los controles de reproducción y pausa en YouTube de escritorio."
+        "Evita que las vistas previas interfieran con los controles de reproducción y pausa en YouTube de escritorio."
       ]
-    },
-    "downloadUrl": "https://github.com/Juankyyy/jk-extensions/releases/download/v0.2.5/youtube-tweaks-0.1.3-chrome.zip"
+    }
   },
   {
     "name": "JK Markdown",
     "description": "Preview local Markdown files with GitHub-style formatting.",
     "id": "ghkijhfcbfhejkmakfjfcgpjhegnolde",
     "releaseName": "markdown",
-    "version": "0.1.0",
     "features": [
       "Open or drop a Markdown file and switch between the preview and source. Changes appear automatically while the tab is visible.",
       "Jump to headings using the contents list alongside the preview.",

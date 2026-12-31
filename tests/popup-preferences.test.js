@@ -60,7 +60,7 @@ test("module popups use the header logo to return to their launch section", asyn
       },
     };
     const opened = await vm.runInNewContext(
-      `${read.replace(/^import .*\n/gm, "").replace("export ", "")}\nmountModulePopup("translate", brand, { settingsOnly })`, context,
+      `${read.replace(/^import .*\r?\n/gm, "").replace("export ", "")}\nmountModulePopup("translate", brand, { settingsOnly })`, context,
     );
     return { opened, brand, back: brand.children[0], logo, redirects };
   }
@@ -171,7 +171,7 @@ async function setup({ preferences = {}, denyPermission = false, rejectLayoutSav
   const read = (file) => readFileSync(`launcher/popup/${file}`, "utf8");
   vm.runInContext(read("language.js"), context);
   vm.runInContext(readFileSync("extensions/youtube-tweaks/options/preferences.js", "utf8"), context);
-  await vm.runInContext(`(async () => {${read("popup.js").replace(/^import .*\n/gm, "")}})()`, context);
+  await vm.runInContext(`(async () => {${read("popup.js").replace(/^import .*\r?\n/gm, "")}})()`, context);
   return { get, state, classes, navigations, openedTabs, checks: () => checks };
 }
 

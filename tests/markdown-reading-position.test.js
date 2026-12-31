@@ -4,6 +4,7 @@ const { test } = require("node:test");
 const vm = require("node:vm");
 
 const viewerScript = readFileSync("extensions/markdown/viewer.js", "utf8");
+const launcherId = "djcfkocpgemefcpggkbdpdclbegblcme";
 
 function eventTarget(properties = {}) {
   const listeners = new Map();
@@ -18,7 +19,7 @@ function eventTarget(properties = {}) {
   });
 }
 
-async function openViewer(href, storage, { limit = 2000, loadingImage = false } = {}) {
+async function openViewer(href, storage, { limit = 2000, loadingImage = false, extensionId = "markdown-id" } = {}) {
   const elements = new Map();
   const timerCallbacks = new Map();
   const writes = [];
@@ -44,6 +45,11 @@ async function openViewer(href, storage, { limit = 2000, loadingImage = false } 
   const document = eventTarget({
     contentType: "text/plain",
     documentElement: { style: { setProperty() {} } },
+    head: {
+      children: [],
+      append(child) { this.children.push(child); },
+    },
+    createElement(tagName) { return { tagName }; },
     body: {
       firstElementChild: { tagName: "PRE", textContent: "Original" },
       childElementCount: 1,
@@ -95,12 +101,15 @@ async function openViewer(href, storage, { limit = 2000, loadingImage = false } 
     },
     clearTimeout: (id) => timerCallbacks.delete(id),
     chrome: {
-      runtime: { getURL: (path) => `chrome-extension://markdown-id/${path}` },
+      runtime: { id: extensionId, getURL: (path) => `chrome-extension://${extensionId}/${path}` },
       storage: {
         local: {
-          get: async (defaults) => Object.fromEntries(
-            Object.entries(defaults).map(([key, value]) => [key, storage[key] ?? value]),
-          ),
+          async get(defaults) {
+            if (typeof defaults === "string") return { [defaults]: storage[defaults] };
+            return Object.fromEntries(
+              Object.entries(defaults).map(([key, value]) => [key, storage[key] ?? value]),
+            );
+          },
           set: async (positions) => {
             writes.push({ ...positions });
             Object.assign(storage, positions);
@@ -136,6 +145,21 @@ async function openViewer(href, storage, { limit = 2000, loadingImage = false } 
     },
   };
 }
+
+test("the viewer sets the official favicon only when Markdown is active", async () => {
+  const href = "file:///docs/Guide.md";
+  const standalone = await openViewer(href, {});
+  const bundled = await openViewer(href, { "jkModule:markdown": true }, { extensionId: launcherId });
+  const disabled = await openViewer(href, {}, { extensionId: launcherId });
+
+  assert.deepEqual(standalone.document.head.children, [
+    { tagName: "link", rel: "icon", href: "chrome-extension://markdown-id/icons/icon-48.png" },
+  ]);
+  assert.deepEqual(bundled.document.head.children, [
+    { tagName: "link", rel: "icon", href: `chrome-extension://${launcherId}/modules/markdown/icons/icon-48.png` },
+  ]);
+  assert.deepEqual(disabled.document.head.children, []);
+});
 
 test("appearance settings apply on open, across view changes, and after auto-refresh", async () => {
   const storage = { showContents: false, syntaxHighlighting: false };

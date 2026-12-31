@@ -12,6 +12,7 @@ async function startMarkdownViewer(fileUrl) {
 
   history.scrollRestoration = "manual";
   const iconPath = bundled ? "modules/markdown/icons/icon-48.png" : "icons/icon-48.png";
+  const iconUrl = chrome.runtime.getURL(iconPath);
   const documentUrl = new URL(fileUrl);
   documentUrl.search = "";
   documentUrl.hash = "";
@@ -40,7 +41,7 @@ async function startMarkdownViewer(fileUrl) {
     <header id="reader-toolbar" class="jk-toolbar jk-reader-toolbar">
       <div class="jk-toolbar-inner">
         <strong class="jk-brand">
-          <img src="${chrome.runtime.getURL(iconPath)}" alt="" width="24" height="24">
+          <img src="${iconUrl}" alt="" width="24" height="24">
           JK Markdown
         </strong>
         <span id="file-name"></span>
@@ -357,6 +358,10 @@ async function startMarkdownViewer(fileUrl) {
   fileLabel.textContent = shortPath;
   fileLabel.title = shortPath;
   document.title = shortPath;
+  const favicon = document.createElement("link");
+  favicon.rel = "icon";
+  favicon.href = iconUrl;
+  document.head.append(favicon);
 
   const saved = await savedSettings;
   rememberPosition ??= saved.rememberReadingPosition !== false;
